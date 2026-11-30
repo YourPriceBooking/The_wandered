@@ -1,6 +1,7 @@
 import { canonicalArticleUrl, siteUrl } from '@/utils/articleUrl';
 
 import s from './Article.module.scss';
+import { editorialChangeDate } from '@/utils/editorialChangeDate';
 import UiSuspense from '@/components/ui/UiSuspense';
 import ArticleSkeleton from './Skeletons/ArticleSkeleton';
 import ArticleHeader from './ArticleHeader/ArticleHeader';
@@ -66,7 +67,7 @@ function Article({
             isCard
             author={author}
             date={date}
-            updated={updated}
+            updated={editorialChangeDate(href || '', updated) ?? ''}
             viewPath={href ? new URL(href).pathname : undefined}
             country={country}
           />

@@ -255,8 +255,9 @@
   .authorIdentity { min-width: 0; }
   .author { font-size: 12px; line-height: 1.5; color: #49544b; overflow-wrap: anywhere; }
   .authorNamePart { display: inline; white-space: normal; }
-  .dateBlock { width: auto; min-width: 0; flex-direction: row; align-items: center; }
+  .dateBlock { width: auto; min-width: 0; flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
   .date, .updateDate { font-size: 12px; line-height: 1.5; color: #646d67; }
+  .updateDate { color: #49544b; }
   .viewCounter { font-size: 12px; font-weight: 400; gap: 5px; img { width: 14px; height: 14px; } }
   .authorTooltipWrapper {
     top: auto; bottom: calc(100% - 6px); left: 0;

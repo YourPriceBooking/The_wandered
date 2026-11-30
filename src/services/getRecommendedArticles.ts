@@ -16,6 +16,7 @@ const candidates = cache(async (country: string): Promise<postData[]> => {
       ...presentNycTransportArticle(post), country, author: typeof post.author === 'string' ? post.author : '',
       description: typeof post.description === 'string' ? post.description : '',
       publicationDate: typeof post.publicationDate === 'string' ? post.publicationDate : '',
+      changeDate: typeof post.changeDate === 'string' ? post.changeDate : '',
       imageUrl: Array.isArray(post.imageUrl) ? post.imageUrl : [],
     }));
   } catch { return []; } // Optional recommendations must not turn a readable article into a 500.
