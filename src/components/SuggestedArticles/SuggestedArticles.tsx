@@ -15,7 +15,7 @@ export default async function SuggestedArticles({ data, country }: { data: Pick<
       key={article._id} articleUrl={article.articleUrl} slug={undefined}
       title={article.title} imageSrc={getImageUrl(normalizeImageUrl(article.imageUrl), 0) || ''}
       country={article.country} author={article.author} date={article.publicationDate}
-      updated="" description={article.description} id={article._id} heading={article.heading} isSuggested
+      updated={article.changeDate} description={article.description} id={article._id} heading={article.heading} isSuggested
     />)}</div>
   </aside>;
 }

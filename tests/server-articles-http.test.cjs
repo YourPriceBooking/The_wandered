@@ -668,3 +668,23 @@ test('NYC guide has only the 2027 public address with one unchanged backend reco
   assert.ok(xml.includes('<loc>' + newUrl + '</loc>'));
   assert.ok(!xml.includes(oldPath));
 });
+
+test('USA archive cards show a real update separately, and hide missing or earlier dates', async () => {
+  const { response, dom } = await page('/usa');
+  assert.equal(response.status, 200);
+  const cards = [...dom.window.document.querySelectorAll('main article')];
+  const findCard = (index) => cards.find(card => card.querySelector('h2')?.textContent === 'Archive usa record ' + index);
+  const edited = findCard(1);
+  assert.ok(edited);
+  assert.deepEqual([...edited.querySelectorAll('time')].map(time => time.getAttribute('datetime')), [
+    '2026-10-17T07:00:00.000Z', '2026-11-30T09:00:00.000Z',
+  ]);
+  assert.match(edited.textContent, /Updated:/);
+  for (const index of [2, 3]) {
+    const unedited = findCard(index);
+    assert.ok(unedited);
+    assert.equal(unedited.querySelectorAll('time').length, 1);
+    assert.doesNotMatch(unedited.textContent, /Updated:/);
+  }
+  dom.window.close();
+});

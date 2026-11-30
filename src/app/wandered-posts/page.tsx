@@ -62,7 +62,7 @@ const Page = async ({ searchParams }: PageProps) => {
 						imageSrc={imageSrc}
 						author={article.author}
 						date={article.publicationDate}
-						updated={''}
+						updated={article.changeDate}
 						description={article.description}
 						id={article._id}
 						heading={article.heading}

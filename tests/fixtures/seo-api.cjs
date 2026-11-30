@@ -8,7 +8,7 @@ const archiveTotals = { home: 59, ukraine: 42, poland: 28, usa: 15, canada: 9, a
 const identifier = (country, index) => (countries.indexOf(country) + 1).toString(16).padStart(2, '0') + index.toString(16).padStart(22, '0');
 function article(country, index) {
   const heading = `Archive ${country} record ${index}`;
-  return { _id: identifier(country, index), country, heading, title: heading, description: 'Archive fixture description', author: 'Fixture Author', publicationDate: '2026-10-17T07:00:00.000Z', changeDate: '', imageUrl: [{ url: `/no-photo.webp?fixture=${country}-${index}`, context: { alt: heading } }], markup: '<p>Archive body</p>', articleUrl: `https://www.thewandered.com/${country === 'home' ? '' : country + '/'}fixture-archive-${index}` };
+  return { _id: identifier(country, index), country, heading, title: heading, description: 'Archive fixture description', author: 'Fixture Author', publicationDate: '2026-10-17T07:00:00.000Z', changeDate: country === 'usa' && index === 1 ? '2026-11-30T09:00:00.000Z' : country === 'usa' && index === 2 ? '2026-10-16T09:00:00.000Z' : '', imageUrl: [{ url: `/no-photo.webp?fixture=${country}-${index}`, context: { alt: heading } }], markup: '<p>Archive body</p>', articleUrl: `https://www.thewandered.com/${country === 'home' ? '' : country + '/'}fixture-archive-${index}` };
 }
 const nycOld = 'https://www.thewandered.com/usa/public-transport-in-new-york-city-a-2023-travelq-guide';
 const nycNew = 'https://www.thewandered.com/usa/public-transport-in-new-york-city-2027';
