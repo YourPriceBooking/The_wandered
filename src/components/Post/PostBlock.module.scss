@@ -51,9 +51,19 @@
   :global(.article-image-button) { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; border-radius: 8px; }
   :global(.article-image-button):focus-visible { outline: 3px solid #d95615; outline-offset: 4px; }
   iframe { display: block; width: 100%; max-width: 100%; min-height: 260px; border: 0; margin: 28px 0; }
-  table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 24px 0; font-size: 16px; }
-  th, td { padding: 12px 14px; border: 1px solid #dfe3e6; vertical-align: top; }
-  th { background: #f5f6f7; text-align: left; }
+  :global(.article-table-scroll) {
+    width: 100%; max-width: 100%; overflow-x: auto; margin: 26px 0 30px;
+    border: 1px solid #dedfd6; border-radius: 12px; background: #fff;
+    text-align: left; scrollbar-color: #9ca394 #f4f4ee;
+    &:focus-visible { outline: 2px solid #a7410d; outline-offset: 3px; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+    caption { caption-side: top; padding: 13px 16px; text-align: left; font-weight: 650; background: #fff; border-bottom: 1px solid #dedfd6; }
+    th, td { padding: 10px 14px; border: 0; border-block-end: 1px solid #e9eae3; text-align: left; vertical-align: top; }
+    th { font-weight: 700; }
+    thead th { color: #29342d; background: #eef1e8; border-color: #d7dccf; }
+    tbody tr:nth-child(even) > * { background-color: #f8f9f5; }
+    tbody:last-child tr:last-child > * { border-block-end: 0; }
+  }
   blockquote { margin: 32px 0; padding: 4px 0 4px 20px; border-left: 3px solid #e96927; font-size: 23px; line-height: 1.5; color: #39434d; }
   blockquote :global(.author) { display: block; margin-top: 8px; font-size: 14px; font-weight: 400; }
 }
@@ -81,6 +91,13 @@
     h3 { font-size: 21px; margin-top: 28px; }
     h4, h5, h6 { font-size: 19px; }
     blockquote { font-size: 21px; padding-left: 16px; }
+    :global(.article-table-scroll) {
+      th, td { padding: 8px 12px; }
+      :is(th, td) { min-width: 7rem; }
+      thead th:first-child, tbody th[scope='row'] { position: sticky; left: 0; background: #fff; border-inline-end: 1px solid #e2e4db; }
+      thead th:first-child { background: #eef1e8; }
+      tbody tr:nth-child(even) th[scope='row'] { background: #f8f9f5; }
+    }
     iframe { min-height: 200px; }
   }
 }

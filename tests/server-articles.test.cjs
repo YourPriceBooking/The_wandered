@@ -109,3 +109,34 @@ test('NYC alias fails closed unless URL and stable ID match the stored record', 
   assert.equal(await service(200, { result: { ...original, _id: 'other' } })(input), null);
   assert.equal(await service(200, { result: { ...original, articleUrl: nycTransportNewUrl } })(input), null);
 });
+
+test('article tables retain semantic headers, caption and links in a labeled scroll region', () => {
+  const html = renderArticleHtml('<p>Intro</p><div class="ql-article-table" contenteditable="false"><table><caption>Fares</caption><thead><tr><th scope="col">Route</th><th scope="col">Fare</th></tr></thead><tbody><tr><th scope="row">A</th><td><a href="https://example.com/fare">€5</a></td></tr></tbody></table></div><p>Notes</p>', [], 'uk');
+  const { document } = new JSDOM(html).window;
+  const region = document.querySelector('.article-table-scroll');
+  assert.equal(region.tabIndex, 0);
+  assert.match(region.getAttribute('aria-label'), /^Fares\. Таблиця/);
+  assert.equal(region.querySelector('caption').textContent, 'Fares');
+  assert.deepEqual([...region.querySelectorAll('th[scope="col"]')].map(x => x.textContent), ['Route', 'Fare']);
+  assert.equal(region.querySelector('th[scope="row"]').textContent, 'A');
+  assert.equal(region.querySelector('td a').href, 'https://example.com/fare');
+  assert.equal(document.querySelector('.ql-article-table'), null);
+  assert.equal(region.nextElementSibling.textContent, 'Notes');
+});
+
+test('the cannabis compatibility transform fixes the split S without altering any row or footnote', () => {
+  const header = '<h2>U.S. cannabis rules by state</h2><p>S<strong>tate or district | Adult possession | Adult-use retail | Medical access</strong></p>';
+  const names = ['Alabama', ...Array.from({ length: 48 }, (_, i) => 'Fixture ' + i), 'District of Columbia', 'Wyoming'];
+  const rows = names.map(name => '<p>' + name + ' | No | No | Program</p>').join('');
+  const footnote = '<p>¹ <a href="https://example.com/source">source</a></p>';
+  const canon = 'https://www.thewandered.com/usa/statebystate-guide-cannabis-legalization-across-the-usa-in-2024';
+  assert.doesNotMatch(renderArticleHtml(header + rows + footnote, []), /<table/);
+  const { document } = new JSDOM(renderArticleHtml(header + rows + footnote, [], 'en', canon)).window;
+  assert.equal(document.querySelector('thead th').textContent, 'State or district');
+  assert.deepEqual([...document.querySelectorAll('tbody th')].map(x => x.textContent), names);
+  assert.equal(document.querySelector('a').href, 'https://example.com/source');
+  assert.equal(document.querySelector('p').textContent, '¹ source');
+  for (const source of [header + rows.split('</p>')[0] + '</p>', header.replace('rules by state', 'other rules') + rows]) {
+    assert.doesNotMatch(renderArticleHtml(source, [], 'en', canon), /<table/);
+  }
+});

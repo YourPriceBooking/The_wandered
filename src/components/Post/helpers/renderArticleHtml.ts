@@ -1,10 +1,11 @@
+import { prepareArticleTables } from '@/components/Post/helpers/articleTables';
 import { JSDOM } from 'jsdom';
 import DOMPurify from 'isomorphic-dompurify';
 import { normalizeImageUrl, type ImageUrlInput } from '@/utils/normalizeImageUrl';
 
 const sanitizeOptions = { ADD_ATTR: ['target', 'allowfullscreen', 'frameborder'], ADD_TAGS: ['iframe'] };
 
-export function renderArticleHtml(markup: string, imageUrls: ImageUrlInput[], language: 'en' | 'uk' | 'pl' = 'en'): string {
+export function renderArticleHtml(markup: string, imageUrls: ImageUrlInput[], language: 'en' | 'uk' | 'pl' = 'en', articleUrl?: string): string {
   const dom = new JSDOM(DOMPurify.sanitize(markup, sanitizeOptions));
   try {
     const document: Document = dom.window.document;
@@ -15,6 +16,7 @@ export function renderArticleHtml(markup: string, imageUrls: ImageUrlInput[], la
       for (const attribute of Array.from(heading.attributes)) section.setAttribute(attribute.name, attribute.value);
       section.innerHTML = heading.innerHTML; heading.replaceWith(section);
     });
+    prepareArticleTables(document, language, articleUrl);
     document.querySelectorAll('[style]').forEach((element) => element.removeAttribute('style'));
     const headings = Array.from(document.querySelectorAll('h2,h3,h4,h5,h6'));
     const baseLevel = Math.min(6, ...headings.map(heading => Number(heading.tagName.slice(1))));
