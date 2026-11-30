@@ -23,7 +23,7 @@ export default function PostBlock({ data, country, postPageLink }: PostPageProps
   const modifiedText = modified ? getReadableDate(data.changeDate, country) : '';
   const showUpdated = modified && (!published || modified > published);
   const copy = editorialCopy[language];
-  const html = renderArticleHtml(data.markup, data.imageUrl, language);
+  const html = renderArticleHtml(data.markup, data.imageUrl, language, data.articleUrl);
   return (
     <ArticleImageViewer language={language}>
       <header className={style.articleHeader}>
