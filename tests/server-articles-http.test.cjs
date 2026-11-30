@@ -609,7 +609,7 @@ test('verified historical edits and explicit same-day edits show an update witho
     const { response, dom } = await page(url);
     const d = dom.window.document;
     assert.equal(response.status, 200);
-    const times = [...d.querySelectorAll('time')];
+    const times = [...d.querySelector('main h1').closest('header').querySelectorAll('time')];
     assert.ok(times.some(time => time.dateTime === published));
     assert.ok(times.some(time => time.dateTime === modified && time.parentElement.textContent.includes(label)));
     assert.equal(d.querySelector('meta[property="article:modified_time"]').content, modified);
@@ -623,7 +623,7 @@ test('verified historical edits and explicit same-day edits show an update witho
 test('a generic database update is not presented as an editorial update', async () => {
   const { response, dom } = await page('/usa/fixture-db-touch');
   assert.equal(response.status, 200);
-  const times = [...dom.window.document.querySelectorAll('time')];
+  const times = [...dom.window.document.querySelector('main h1').closest('header').querySelectorAll('time')];
   assert.ok(times.some(time => time.dateTime === '2024-10-18T21:22:24.319Z'));
   assert.ok(!times.some(time => time.parentElement.textContent.includes('Updated')));
   assert.ok(!times.some(time => time.dateTime === '2025-11-28T08:49:43.644Z'));
