@@ -110,10 +110,11 @@ test('a recommendation without a slug passes its canonical URL path to the count
   vm.runInNewContext(source, { exports, URL, require: id => {
     if (id === 'react/jsx-runtime') return require(id);
     if (id === '@/utils/articleUrl') return urls;
+    if (id === '@/utils/editorialChangeDate') return load('src/utils/editorialChangeDate.ts');
     if (id.endsWith('ArticleHeader/ArticleHeader')) return Header;
     return () => null;
   } });
-  const card = exports.default({ articleUrl: 'https://www.thewandered.com/canada/story-one', country: 'canada', slug: undefined });
+  const card = exports.default({ articleUrl: 'https://www.thewandered.com/canada/story-one', country: 'canada', slug: undefined, updated: '2026-11-30T09:00:00.000Z' });
   function findHeader(element) {
     if (element?.type === Header) return element;
     const children = element?.props?.children;
@@ -121,6 +122,7 @@ test('a recommendation without a slug passes its canonical URL path to the count
   }
   const header = findHeader(card);
   assert.equal(header.props.viewPath, '/canada/story-one');
+  assert.equal(header.props.updated, '2026-11-30T09:00:00.000Z');
   assert.equal(articleViews({ '/': 7481, '/canada/story-one': 31 }, header.props.viewPath), 31);
 });
 
