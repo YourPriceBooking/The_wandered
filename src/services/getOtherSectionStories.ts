@@ -1,8 +1,7 @@
 import { createArticleListService } from '@/services/articleListService';
 import { articleDate } from '@/utils/articleDate';
-import { articleCountries, canonicalArticleUrl, siteUrl } from '@/utils/articleUrl';
-import { getImageUrl, normalizeImageUrl } from '@/utils/normalizeImageUrl';
-import type { postData } from '@/types/postTypes';
+import { articleCountries, canonicalArticleUrl } from '@/utils/articleUrl';
+import { articleThumbnail } from '@/utils/normalizeImageUrl';
 
 type Section = (typeof articleCountries)[number];
 type Story = {
@@ -25,21 +24,6 @@ const getPage = createArticleListService({
   skipInvalidCards: true,
 });
 
-function thumbnail(images: postData['imageUrl']) {
-  const source = getImageUrl(normalizeImageUrl(images));
-  if (source) {
-    try {
-      const url = source.startsWith('/') ? new URL(source, siteUrl) : new URL(source);
-      if (url.protocol === 'http:' && url.hostname === 'res.cloudinary.com') url.protocol = 'https:';
-      if (!url.username && !url.password) {
-        if (url.origin === siteUrl && !url.pathname.startsWith('//')) return url.pathname + url.search;
-        if (['https://res.cloudinary.com', 'https://s3-alpha-sig.figma.com'].includes(url.origin)) return url.href;
-      }
-    } catch { /* Older records can have an empty or unsupported lead image. */ }
-  }
-  return '/no-photo.webp';
-}
-
 async function latestInSection(section: Section, articleId: string, now: number) {
   const stories: Story[] = [];
   const publishedBy = new Date(now).toISOString();
@@ -55,7 +39,7 @@ async function latestInSection(section: Section, articleId: string, now: number)
         if (stories.some(story => story.id === post._id || story.href === href)) continue;
         stories.push({
           id: post._id, section, href, published, heading: post.heading,
-          description: post.description.trim(), image: thumbnail(post.imageUrl),
+          description: post.description.trim(), image: articleThumbnail(post.imageUrl),
         });
       }
       if (stories.length >= perSection || page * perSection >= total) break;
