@@ -37,7 +37,7 @@ async function withFeed(fetcher, run) {
   const { createRoot } = require('react-dom/client');
   const root = createRoot(window.document.getElementById('root'));
   const render = async (total, key = 'first') => {
-    const props = { key, section: 'ukraine', initial: batch(1, total), className: 'feed' };
+    const props = { key, section: 'ukraine', initial: batch(1, total), firstStoryFeatured: true, className: 'feed' };
     await React.act(async () => root.render(React.createElement(exports.default, props)));
   };
   const next = () => window.document.querySelector('a[rel="next"]');
@@ -67,17 +67,17 @@ test('one active request per click, retries the same failed page, focuses append
     React.act(() => { next().click(); next().click(); });
     assert.deepEqual(requested, [2]);
     await React.act(async () => respond(new Response(null, { status: 503 })));
-    assert.equal(titles().length, 27);
+    assert.equal(titles().length, 26);
     assert.match(window.document.querySelector('[role="status"]').textContent, /Спробуйте/);
     React.act(() => next().click());
     await React.act(async () => respond(Response.json(batch(2, 59))));
-    assert.equal(titles().length, 54);
+    assert.equal(titles().length, 53);
     assert.equal(window.document.activeElement.textContent, 'Story 28');
     assert.equal(next().getAttribute('href'), '/ukraine?page=3');
     React.act(() => next().click());
     await React.act(async () => respond(Response.json(batch(3, 59))));
     assert.deepEqual(requested, [2, 2, 3]);
-    assert.deepEqual(titles(), batch(1, 59).result.concat(batch(2, 59).result, batch(3, 59).result).map(post => post.heading));
+    assert.deepEqual(titles(), batch(1, 59).result.slice(1).concat(batch(2, 59).result, batch(3, 59).result).map(post => post.heading));
     assert.equal(next(), null);
     assert.equal(window.location.pathname + window.location.search, '/ukraine');
   });
@@ -87,15 +87,16 @@ test('overlapping results after publication do not duplicate a story and a retur
   const requests = [];
   await withFeed(async () => {
     requests.push(2);
-    return Response.json({ total: 30, result: [card(27), card(28), card(29)] });
+    return Response.json({ total: 31, result: [card(1), card(27), card(28), card(29)] });
   }, async ({ window, render, next, titles }) => {
     window.history.replaceState({ existing: 'preserved' }, '');
     let restoredY;
     window.scrollTo = (_, y) => { restoredY = y; };
     await render(29);
     await React.act(async () => next().click());
-    assert.equal(titles().length, 29);
-    assert.equal(new Set(titles()).size, 29);
+    assert.equal(titles().length, 28);
+    assert.equal(new Set(titles()).size, 28);
+    assert.ok(!titles().includes('Story 1'), 'The lead still belongs only to the server-rendered feature');
     assert.equal(next(), null);
     Object.defineProperty(window, 'scrollY', { value: 8765 });
     window.dispatchEvent(new window.Event('pagehide'));

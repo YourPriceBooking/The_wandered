@@ -1,4 +1,5 @@
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
+import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
 import FlightMap from "./components/FlightMap";
 import WeatherWidget from "./components/WeatherWidget";
 import NewsFeed from "./components/NewsFeed";
@@ -13,7 +14,7 @@ export const metadata = pageMetadata({
 export default function TravelResourcesPage() {
   return (
     <main className={s.main}>
-      <div className={s.container}>
+      <ExploreLayout path="/travel-resources">
         <header className={s.header}>
           <h1 className={s.headerTitle}>🌍 Travel Tools Dashboard</h1>
           <p className={s.headerDescription}>
@@ -32,7 +33,7 @@ export default function TravelResourcesPage() {
           These tools are provided by external services. Their coverage and update frequency vary.
           If a tool does not load, use its source link above.
         </p>
-      </div>
+      </ExploreLayout>
     </main>
   );
 }

@@ -15,13 +15,12 @@ const copy = {
   pl: { more: 'Pokaż więcej', loading: 'Wczytywanie…', error: 'Nie udało się wczytać artykułów. Spróbuj ponownie.', previous: 'Poprzednie artykuły' },
 };
 
-export default function ArchiveFeed({ section, initial, className }: {
-  section: string; initial: ArchivePage; className: string;
+export default function ArchiveFeed({ section, initial, firstStoryFeatured, className }: {
+  section: string; initial: ArchivePage; firstStoryFeatured: boolean; className: string;
 }) {
   const path = section === 'home' ? '/' : `/${section}`;
   const entry = pagePath(path, initial.page);
   const labels = copy[documentLanguage(path)];
-  const hasFeatured = section === 'home' && initial.page === 1;
   const [feed, setFeed] = useState(initial);
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const container = useRef<HTMLDivElement>(null);
@@ -110,13 +109,13 @@ export default function ArchiveFeed({ section, initial, className }: {
     void loadThrough(feed, feed.page + 1);
   }
 
-  const articles = hasFeatured ? feed.result.slice(1) : feed.result;
+  const articles = firstStoryFeatured ? feed.result.slice(1) : feed.result;
   const hasMore = feed.page * ARTICLE_PAGE_SIZE < feed.total;
   return (
     <div ref={container} className={className}>
       {initial.page > 1 && <a className={s.previous} rel="prev" href={pagePath(path, initial.page - 1)}>← {labels.previous}</a>}
       {articles.map((post, index) => (
-        <ArchiveCard key={post._id} section={section} post={post} priority={!hasFeatured && index === 0} />
+        <ArchiveCard key={post._id} section={section} post={post} priority={!firstStoryFeatured && index === 0} />
       ))}
       {hasMore && (
         <div className={s.controls}>

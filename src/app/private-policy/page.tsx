@@ -1,4 +1,5 @@
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
+import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
 import { privatePolicyData } from '@/defaultData/privatePolicyData';
 import { Metadata } from 'next';
 import { format } from 'date-fns';
@@ -13,7 +14,7 @@ export const metadata: Metadata = pageMetadata({
 export default function PrivatePolicy() {
 	return (
 		<main className={s.main}>
-			<section className={s.section}>
+			<ExploreLayout path="/private-policy">
 				<div className={s.container}>
 					<h1 className={s.title}>
 						{privatePolicyData.title.map((item, index) => (
@@ -51,7 +52,7 @@ export default function PrivatePolicy() {
 						))}
 					</ul>
 				</div>
-			</section>
+			</ExploreLayout>
 		</main>
 	);
 }

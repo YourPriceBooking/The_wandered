@@ -1,11 +1,12 @@
 import { editorialCopy } from '@/defaultData/editorialCopy';
 import Image from 'next/image';
+import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
 import { getAuthors } from '@/services/getAuthors';
 import { authorSocialLinks, safeProfileUrl } from '@/defaultData/authorProfiles';
 import { authorDirectory, directoryAnchor } from '@/defaultData/authorDirectory';
 import { authorsCopy, type AuthorsLanguage } from '@/defaultData/authorsCopy';
 import s from './AuthorsPage.module.scss';
-import { authorsStructuredData, localizedAuthorBio, serializeStructuredData } from '@/defaultData/authorsSeo';
+import { authorsPaths, authorsStructuredData, localizedAuthorBio, serializeStructuredData } from '@/defaultData/authorsSeo';
 export { authorsMetadata } from '@/defaultData/authorsSeo';
 
 export default async function AuthorsPage({ language = 'en' }: { language?: AuthorsLanguage }) {
@@ -23,7 +24,7 @@ export default async function AuthorsPage({ language = 'en' }: { language?: Auth
           <p className={s.intro}>{copy.intro}</p>
         </div>
       </header>
-      <div className={s.shell}>
+      <ExploreLayout path={authorsPaths[language]}>
         <section className={s.directory} aria-label={copy.count}>
           <p className={s.count}>{copy.count}: {authors.length}</p>
           <div className={s.feed}>
@@ -71,7 +72,7 @@ export default async function AuthorsPage({ language = 'en' }: { language?: Auth
             <p>{editorial.contact} <a href="https://www.yourpricebooking.com/support" target="_blank" rel="noopener noreferrer">{editorial.help} <span aria-hidden="true">↗</span></a></p>
           </section>
         </div>
-      </div>
+      </ExploreLayout>
     </main>
   );
 }

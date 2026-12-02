@@ -2,6 +2,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { paginationState, JOURNAL_PAGE_SIZE, pageExists } from '@/utils/pagination';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import ScrollToTop from '@/components/ScrollToTop/ScrollToTop';
+import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
 import s from './new-episodes.module.scss';
 import JournalPosts from '@/components/JournalPosts/JournalPosts';
 import { getDailyJournalPosts } from '@/services/getDailyJournalPosts';
@@ -35,7 +36,9 @@ const NewEpisodes = async ({ searchParams }: { searchParams: { page?: string | s
 				<span>#</span>
 				<h1>New Episodes and Stories Continue</h1>
 			</div>
-			{<JournalPosts initialPosts={posts} initialPage={currentPage} totalPages={data.totalPages} />}
+			<ExploreLayout path={newEpisodesPath}>
+				<JournalPosts initialPosts={posts} initialPage={currentPage} totalPages={data.totalPages} />
+			</ExploreLayout>
 			<ScrollToTop />
 		</main>
 	);

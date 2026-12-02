@@ -1,76 +1,46 @@
+import type { Metadata } from 'next';
+import Article from '@/components/Article/Article';
+import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
+import { getPostsBySearch } from '@/services/getPosts';
+import type { postData } from '@/types/postTypes';
+import { getImageUrl, normalizeImageUrl } from '@/utils/normalizeImageUrl';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import s from './wandered-posts.module.scss';
-import Article from '@/components/Article/Article';
-import { getPostsBySearch } from '@/services/getPosts';
-import { postData } from '@/types/postTypes';
-import { normalizeImageUrl, getImageUrl } from '@/utils/normalizeImageUrl';
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = pageMetadata({
-	title: 'Search travel stories | The Wandered',
-	description: 'Search travel stories, destinations and practical tips on The Wandered.',
-	path: '/wandered-posts', index: false, image: socialImage('search', 'Search travel stories | The Wandered'),
+  title: 'Search travel stories | The Wandered',
+  description: 'Search travel stories, destinations and practical tips on The Wandered.',
+  path: '/wandered-posts', index: false, image: socialImage('search', 'Search travel stories | The Wandered'),
 });
 
-interface PageProps {
-	searchParams: { search: string };
-}
-
-const Page = async ({ searchParams }: PageProps) => {
-	const postsData: postData[] = await getPostsBySearch({
-		search: searchParams.search || '',
-	}).then((data) => data || []);
-	
-	if (!postsData.length) {
-		return (
-			<div
-				style={{
-					height: '600px',
-					width: '100%',
-					display: 'flex',
-					justifyContent: 'center',
-					alignItems: 'center',
-				}}
-			>
-				<h1
-					style={{
-						fontSize: '24px',
-						fontWeight: 'bold',
-						textTransform: 'uppercase',
-					}}
-				>
-					No travel stories found
-				</h1>
-			</div>
-		);
-	}
-
-	return (
-		<main className={s.mainContainer}>
-      <h1>Search travel stories</h1>
-			{postsData.map((article) => {
-				const country = article.country === 'home' ? '' : article.country + '/';
-				const normalizedImages = normalizeImageUrl(article.imageUrl as any);
-				const imageSrc = getImageUrl(normalizedImages, 0) || '';
-				return (
-					<Article
+export default async function Page({ searchParams }: { searchParams: { search: string } }) {
+  const posts: postData[] = (await getPostsBySearch({ search: searchParams.search || '' })) || [];
+  return (
+    <main className={s.mainContainer}>
+      <ExploreLayout path="/wandered-posts">
+        <h1 className={s.heading}>{posts.length ? 'Search travel stories' : 'No travel stories found'}</h1>
+        <div className={s.results}>
+          {posts.map((article) => {
+            const country = article.country === 'home' ? '' : article.country + '/';
+            return (
+              <Article
+                key={article._id}
+                id={article._id}
+                country={article.country}
                 articleUrl={article.articleUrl}
-						country={article.country}
-						key={article._id}
-						slug={country + article?.articleUrl?.split('/').pop()}
-						title={article.title}
-						imageSrc={imageSrc}
-						author={article.author}
-						date={article.publicationDate}
-						updated={article.changeDate}
-						description={article.description}
-						id={article._id}
-						heading={article.heading}
-					/>
-				);
-			})}
-		</main>
-	);
-};
-
-export default Page;
+                slug={country + article.articleUrl?.split('/').pop()}
+                title={article.title}
+                heading={article.heading}
+                imageSrc={getImageUrl(normalizeImageUrl(article.imageUrl)) || ''}
+                author={article.author}
+                date={article.publicationDate}
+                updated={article.changeDate}
+                description={article.description}
+              />
+            );
+          })}
+        </div>
+      </ExploreLayout>
+    </main>
+  );
+}

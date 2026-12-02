@@ -1,50 +1,16 @@
 .main {
-	display: flex;
-	flex-grow: 1;
-}
-
-.section {
-	display: flex;
-	flex-grow: 1;
-	width: 100vw;
-	margin-top: 80px;
-	background-color: var(--color-background-1);
-	padding-top: 5px;
-	@media (min-width: 768px) {
-		padding-top: 25px;
-		padding-bottom: 51px;
-	}
-	@media (min-width: 1200px) {
-		padding-top: 33px;
-		padding-bottom: 43px;
-	}
+  flex-grow: 1;
+  width: 100%;
+  padding-bottom: 40px;
+  background: var(--color-background-1);
 }
 
 .container {
-	width: 100%;
-	max-width: 309px;
-	padding: 27px 20px;
-	margin: 0 auto;
-	background-color: var(--color-background-2);
-	line-height: 1.33;
-	color: var(--color-secondary-4);
-	@media (min-width: 320px) {
-		max-width: none;
-		width: calc(100% - 11px);
-	}
-	@media (min-width: 480px) {
-		max-width: none;
-		width: 469px;
-	}
-	@media (min-width: 768px) {
-		max-width: none;
-		width: 720px;
-		padding: 55px 92px;
-	}
-	@media (min-width: 1200px) {
-		padding-left: 489px;
-		width: 1115px;
-	}
+  width: 100%;
+  padding: clamp(20px, 4vw, 52px);
+  background: var(--color-background-2);
+  line-height: 1.33;
+  color: var(--color-secondary-4);
 }
 
 .title {

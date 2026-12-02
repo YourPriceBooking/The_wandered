@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import AlterTopSection from '@/components/AlterTopSection/AlterTopSection';
-import ArchiveFeed from '@/components/ArchiveFeed/ArchiveFeed';
+import ArchiveLanding from '@/components/ArchiveFeed/ArchiveLanding';
 import ScrollToTop from '@/components/ScrollToTop/ScrollToTop';
 import { getListingPage } from '@/services/getListingPage';
 import { pagePath, type PageQuery } from '@/utils/pagination';
@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: PageQuery }
         country={section}
         viewPath={archivePath}
       />
-      <ArchiveFeed key={archivePath} section={section} initial={data} className={s.contentSection} />
+      <ArchiveLanding section={section} initial={data} />
       <ScrollToTop />
     </main>
   );
