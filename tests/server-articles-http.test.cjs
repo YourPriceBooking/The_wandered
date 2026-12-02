@@ -22,7 +22,7 @@ before(async () => {
   });
   fs.closeSync(log);
   for (let attempt = 0; attempt < 80; attempt++) {
-    try { if ((await fetch(`${base}/robots.txt`)).ok) return; } catch {}
+    try { if ((await fetch(`${base}/robots.txt`)).ok) return; } catch { /* Next may still be starting. */ }
     if (server.exitCode !== null) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -64,6 +64,7 @@ for (const country of ['', 'ukraine', 'poland', 'usa', 'canada', 'australia', 's
     assert.equal(articleSchema.author.name, 'Fixture Author'); assert.equal(articleSchema.author.url, undefined);
     assert.equal(d.querySelectorAll('h1').length, 1);
     const primary = d.querySelector('main > article');
+    assert.equal(d.querySelector('main aside nav[aria-label="Destinations"], main aside nav[aria-label="Напрямки"], main aside nav[aria-label="Kierunki"]'), null);
     const heroFigure = primary.querySelector('figure');
     assert.ok(primary.querySelector('h1').compareDocumentPosition(heroFigure) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
     assert.ok(heroFigure.querySelector('button[data-article-image]'));
@@ -174,6 +175,12 @@ for (const url of staticPages) {
     }
     for (const field of ['card', 'title', 'description', 'image', 'image:alt']) assert.ok(d.querySelector(`meta[name="twitter:${field}"]`)?.content, `twitter:${field}: ${url}`);
     assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
+    const explore = d.querySelector('main aside[aria-label] nav');
+    assert.ok(explore, url);
+    assert.equal(explore.querySelector('h2').textContent, url.startsWith('/ukraine') ? 'Куди далі?' : url.startsWith('/poland') ? 'Dokąd dalej?' : 'Where to next?');
+    const destinations = Object.keys(firstPageCards).map(section => '/' + section);
+    assert.deepEqual([...explore.querySelectorAll('a')].map(link => link.getAttribute('href')), destinations.filter(href => href !== url));
+    assert.equal(Boolean(explore.parentElement.querySelector('a[href="/travel-resources"]')), url !== '/travel-resources');
     assert.equal(d.querySelector('meta[property="og:locale"]').content, url.startsWith('/ukraine') ? 'uk_UA' : url.startsWith('/poland') ? 'pl_PL' : 'en_US');
     if (!url.startsWith('/wandered-posts')) assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com' + url);
     else {
@@ -471,7 +478,7 @@ test('listing images prioritize only the first card and keep lower cards lazy', 
     if (images.length) assert.notEqual(images[0].getAttribute('loading'), 'lazy');
     for (const image of images.slice(1)) assert.equal(image.getAttribute('loading'), 'lazy');
     images.forEach((image, index) => {
-      const featured = route === '/' && index === 0;
+      const featured = index === 0;
       assert.equal(image.getAttribute('sizes'), featured
         ? '(max-width: 640px) calc(100vw - 32px), (max-width: 900px) calc(100vw - 48px), 570px'
         : '(max-width: 640px) calc(100vw - 32px), (max-width: 808px) calc(100vw - 48px), 760px');
@@ -549,8 +556,13 @@ test('bare production host redirects permanently to HTTPS www while preserving p
 });
 
 
-test('home features one story and exposes disjoint 27-card archive pages', async () => {
-  for (const [url, featured, first, count] of [['/', 1, 1, 27], ['/?page=2', 0, 28, 27], ['/?page=3', 0, 55, 5]]) {
+test('the lead counts toward the first 27 stories and later archive pages start with an ordinary card', async () => {
+  for (const [url, featured, first, count] of [
+    ['/', 1, 1, 27], ['/?page=2', 0, 28, 27], ['/?page=3', 0, 55, 5],
+    ['/ukraine', 1, 1, 27], ['/ukraine?page=2', 0, 28, 15],
+    ['/poland', 1, 1, 27], ['/poland?page=2', 0, 28, 1],
+    ['/uncharted-planet?page=2', 0, 28, 27],
+  ]) {
     const { response, dom } = await page(url);
     const d = dom.window.document;
     assert.equal(response.status, 200);
@@ -578,6 +590,17 @@ for (const section of ['', 'ukraine', 'poland', 'usa', 'canada', 'australia', 's
     assert.equal(response.status, 200);
     assert.equal(d.querySelectorAll('main h1').length, 1);
     assert.equal(d.querySelectorAll('hotfx-shy-header').length, 1);
+    const cards = [...d.querySelectorAll('main article')];
+    assert.equal(cards.length, firstPageCards[section]);
+    assert.equal(cards.filter(card => card.className.includes('featured')).length, cards.length ? 1 : 0);
+    if (cards.length) {
+      assert.ok(cards[0].className.includes('featured'));
+      assert.equal(cards[0].querySelector('h2 a').getAttribute('href'), `https://www.thewandered.com/${section ? section + '/' : ''}fixture-archive-1`);
+      assert.equal(new Set(cards.map(card => card.querySelector('h2 a').href)).size, cards.length);
+    } else {
+      assert.equal(d.querySelector('#latest-stories'), null);
+      assert.ok(d.querySelector('main').textContent.includes('There are no stories in this section yet.'));
+    }
     const pinned = d.querySelector('hotfx-shy-header');
     assert.equal(pinned.dataset.pinned, 'true');
     assert.equal(pinned.querySelector('[class*="toolLinks"]'), null, 'The desktop resource strip remains in document flow');

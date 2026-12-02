@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import TopSection from '@/components/TopSection/TopSection';
-import ArchiveFeed from '@/components/ArchiveFeed/ArchiveFeed';
+import ArchiveLanding from '@/components/ArchiveFeed/ArchiveLanding';
 import ScrollToTop from '@/components/ScrollToTop/ScrollToTop';
 import { getListingPage } from '@/services/getListingPage';
 import { pagePath, type PageQuery } from '@/utils/pagination';
@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: PageQuery }
         countryDescription="Podróże po Polsce — miejsca, trasy, porady"
         viewPath={archivePath}
       />
-      <ArchiveFeed key={archivePath} section={section} initial={data} className={s.contentSection} />
+      <ArchiveLanding section={section} initial={data} />
       <ScrollToTop />
     </main>
   );

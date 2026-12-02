@@ -12,6 +12,7 @@ import GamesOnTheGo from '@/components/GamesOnTheGo/GamesOnTheGo';
 import Link from 'next/link';
 import JournalPost from '@/components/JournalPosts/JournalPost/JournalPost';
 import ScrollToTop from '@/components/ScrollToTop/ScrollToTop';
+import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
 import { journalCanonical, journalPath, newEpisodesPath } from '@/utils/journalSeo';
 
 export async function generateMetadata({
@@ -89,27 +90,28 @@ export default async function HistoryPage({ searchParams }: { searchParams: { pa
 				</div>
 			</div>
 
-			<div className={s.contentSection}>
-				<GamesOnTheGo />
-				<div className={s.postsHeader}>
-					<span>#</span>
-					<h2>Thousands of Episodes: The Journey Continues</h2>
+			<ExploreLayout path={journalPath}>
+				<div className={s.contentSection}>
+					<GamesOnTheGo />
+					<div className={s.postsHeader}>
+						<span>#</span>
+						<h2>Thousands of Episodes: The Journey Continues</h2>
+					</div>
+					{posts.slice(0, 3).map((post, i) => (
+						<JournalPost
+							headingLevel={3}
+							key={post._id + post.description + post.url}
+							post={post}
+							isWhiteBg={true}
+						/>
+					))}
+					<div className={s.btnNewEpisode}>
+						<Link href={`/daily-journal-of-your-price-booking-service-history/new-episodes`}>
+							Continue the story
+						</Link>
+					</div>
 				</div>
-				{posts.slice(0, 3).map((post, i) => (
-					<JournalPost
-            headingLevel={3}
-						key={post._id + post.description + post.url}
-						post={post}
-						isWhiteBg={true}
-					/>
-				))}
-				{/*Make a few Recent posts dependent on the page width*/}
-				<div className={s.btnNewEpisode}>
-					<Link href={`/daily-journal-of-your-price-booking-service-history/new-episodes`}>
-						Continue the story
-					</Link>
-				</div>
-			</div>
+			</ExploreLayout>
 			<ScrollToTop />
 		</main>
 	);
