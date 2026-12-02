@@ -64,6 +64,7 @@ for (const country of ['', 'ukraine', 'poland', 'usa', 'canada', 'australia', 's
     assert.equal(articleSchema.author.name, 'Fixture Author'); assert.equal(articleSchema.author.url, undefined);
     assert.equal(d.querySelectorAll('h1').length, 1);
     const primary = d.querySelector('main > article');
+    assert.equal(d.getElementById('section-highlights'), null);
     assert.equal(d.querySelector('main aside nav[aria-label="Destinations"], main aside nav[aria-label="Напрямки"], main aside nav[aria-label="Kierunki"]'), null);
     const heroFigure = primary.querySelector('figure');
     assert.ok(primary.querySelector('h1').compareDocumentPosition(heroFigure) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
@@ -179,6 +180,7 @@ for (const url of staticPages) {
     assert.ok(explore, url);
     assert.equal(explore.querySelector('h2').textContent, url.startsWith('/ukraine') ? 'Куди далі?' : url.startsWith('/poland') ? 'Dokąd dalej?' : 'Where to next?');
     const destinations = Object.keys(firstPageCards).map(section => '/' + section);
+    assert.equal(Boolean(d.getElementById('section-highlights')), destinations.includes(url), url);
     assert.deepEqual([...explore.querySelectorAll('a')].map(link => link.getAttribute('href')), destinations.filter(href => href !== url));
     assert.equal(Boolean(explore.parentElement.querySelector('a[href="/travel-resources"]')), url !== '/travel-resources');
     assert.equal(d.querySelector('meta[property="og:locale"]').content, url.startsWith('/ukraine') ? 'uk_UA' : url.startsWith('/poland') ? 'pl_PL' : 'en_US');
@@ -569,6 +571,7 @@ test('the lead counts toward the first 27 stories and later archive pages start 
     const cards = [...d.querySelectorAll('main article')];
     assert.equal(cards.length, count);
     assert.equal(cards.filter((card) => card.className.includes('featured')).length, featured);
+    if (url.includes('?page=')) assert.equal(d.getElementById('section-highlights'), null, url);
     const urls = cards.map((card) => card.querySelector('h2 a').href);
     assert.equal(new Set(urls).size, count);
     assert.ok(urls[0].endsWith(`fixture-archive-${first}`));
@@ -590,6 +593,22 @@ for (const section of ['', 'ukraine', 'poland', 'usa', 'canada', 'australia', 's
     assert.equal(response.status, 200);
     assert.equal(d.querySelectorAll('main h1').length, 1);
     assert.equal(d.querySelectorAll('hotfx-shy-header').length, 1);
+    const highlights = d.querySelector('main aside section[aria-labelledby="section-highlights"]');
+    assert.ok(highlights.previousElementSibling.querySelector('a[href="/travel-resources"]'));
+    assert.equal(highlights.querySelector('h2').textContent, section === 'ukraine' ? 'Головне з розділів' : section === 'poland' ? 'Z innych działów' : 'Section highlights');
+    const others = Object.keys(firstPageCards).filter(other => other !== section && firstPageCards[other] > 0);
+    const rows = [...highlights.querySelectorAll('li > a')];
+    assert.deepEqual(rows.map(a => a.href), others.map(other => `https://www.thewandered.com/${other ? other + '/' : ''}fixture-archive-1`));
+    rows.forEach((row, i) => {
+      const other = others[i];
+      const label = other ? d.querySelector(`main aside nav a[href="/${other}"]`).textContent
+        : section === 'poland' ? 'Historie z podróży' : section === 'ukraine' ? 'Історії подорожей' : 'Travel stories';
+      assert.equal(row.querySelector('span').textContent, label);
+      assert.equal(row.querySelector('h3').textContent, `Archive ${other || 'home'} record 1`);
+      assert.equal(row.querySelector('h3').lang, other === 'ukraine' ? 'uk' : other === 'poland' ? 'pl' : 'en');
+      assert.equal(row.hreflang, row.querySelector('h3').lang);
+      assert.equal(row.querySelector('img').getAttribute('loading'), 'lazy');
+    });
     const cards = [...d.querySelectorAll('main article')];
     assert.equal(cards.length, firstPageCards[section]);
     assert.equal(cards.filter(card => card.className.includes('featured')).length, cards.length ? 1 : 0);

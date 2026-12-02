@@ -1,4 +1,5 @@
 import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
+import SectionHighlights from '@/components/SectionHighlights/SectionHighlights';
 import type { postsDataType } from '@/types/postTypes';
 import { documentLanguage } from '@/utils/documentLanguage';
 import { pagePath } from '@/utils/pagination';
@@ -20,7 +21,11 @@ export default function ArchiveLanding({ section, initial }: {
   const featured = initial.page === 1 ? initial.result[0] : undefined;
   const showFeed = section === 'home' || initial.result.length > (featured ? 1 : 0);
   return (
-    <ExploreLayout path={path} lead={featured && <ArchiveCard post={featured} section={section} featured priority />}>
+    <ExploreLayout
+      path={path}
+      lead={featured && <ArchiveCard post={featured} section={section} featured priority />}
+      sectionHighlights={initial.page === 1 && <SectionHighlights currentSection={section} />}
+    >
       {showFeed ? (
         <section aria-labelledby="latest-stories">
           <h2 id="latest-stories" className={s.feedHeading}>{labels.more}</h2>

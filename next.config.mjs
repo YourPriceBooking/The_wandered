@@ -34,6 +34,8 @@ const nextConfig = {
   },
   swcMinify: true,
   experimental: {
+    // Keep archive and article-detail styles in their own route bundles.
+    cssChunking: 'strict',
     workerThreads: false,
     cpus: 1, // 👈 ограничиваем потоки
   },
