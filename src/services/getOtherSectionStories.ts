@@ -24,7 +24,7 @@ const getPage = createArticleListService({
   skipInvalidCards: true,
 });
 
-async function latestInSection(section: Section, articleId: string, now: number) {
+async function latestInSection(section: Section, articleId: string | undefined, now: number) {
   const stories: Story[] = [];
   const publishedBy = new Date(now).toISOString();
   // The public archive is newest-first. Read another pair only to replace an
@@ -50,9 +50,15 @@ async function latestInSection(section: Section, articleId: string, now: number)
   return stories.sort((a, b) => b.published.localeCompare(a.published)).slice(0, perSection);
 }
 
-export async function getOtherSectionStories(current: string, articleId: string) {
+// Keep navigation order for the sidebar. Article recommendations rank the same pairs by date.
+export async function getSectionHighlights(current: string, articleId?: string) {
   const now = Date.now();
   const sections = articleCountries.filter(section => section !== current);
   const groups = await Promise.all(sections.map(section => latestInSection(section, articleId, now)));
-  return groups.filter(group => group.length).sort((a, b) => b[0].published.localeCompare(a[0].published)).flat();
+  return groups.filter(group => group.length);
+}
+
+export async function getOtherSectionStories(current: string, articleId: string) {
+  const groups = await getSectionHighlights(current, articleId);
+  return groups.sort((a, b) => b[0].published.localeCompare(a[0].published)).flat();
 }
