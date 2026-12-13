@@ -33,3 +33,16 @@
 		}
 	}
 }
+
+// Leave the illustrated links clickable even at the narrowest desktop gutter.
+@media (min-width: 901px) and (max-width: 1280px) {
+	:global(main:has(#highlight-resources)) .topBtn {
+		right: 2px;
+		width: 28px;
+		height: 44px;
+		background-color: #354939;
+
+		&:hover { background-color: #25352b; }
+		img { width: 16px; }
+	}
+}

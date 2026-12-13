@@ -4,7 +4,6 @@
   border: 1px solid #dddfd5;
   border-radius: 12px;
   background: #fffefa;
-  color: #25352b;
 }
 
 .heading {
@@ -22,10 +21,18 @@
 }
 
 .list {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
+  margin-top: 4px;
+
+  > li { padding: 14px 0 8px; }
   > li + li { border-top: 1px solid #dfe3d8; }
+}
+
+.label {
+  margin-bottom: 4px;
+  color: #9d3e1b;
+  font: 700 11px/1.3 'Segoe UI', sans-serif;
+  letter-spacing: .09em;
+  text-transform: uppercase;
 }
 
 .row {
@@ -33,34 +40,83 @@
   grid-template-columns: minmax(0, 1fr) 50px;
   align-items: center;
   gap: 14px;
-  min-height: 76px;
-  padding: 12px 0;
-  color: inherit;
-  text-decoration: none;
+  padding: 7px 0;
 
   &:hover .title, &:focus-visible .title { color: #943b15; text-decoration: underline; text-underline-offset: 2px; }
 }
 
-.text { min-width: 0; }
-.label {
-  display: block;
-  color: #9d3e1b;
-  font: 700 11px/1.3 'Segoe UI', sans-serif;
-  letter-spacing: .09em;
-  text-transform: uppercase;
-}
 .title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
   overflow-wrap: anywhere;
-  margin-top: 4px;
   font: 600 14px/1.3 'Segoe UI', sans-serif;
 }
 .photo, .photo img { display: block; width: 50px; height: 50px; }
 .photo img { border-radius: 6px; object-fit: cover; }
 
+.resources { margin-top: 24px; }
+
+.cards {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.card {
+  display: block;
+  overflow: hidden;
+  border: 1px solid #dddfd5;
+  border-radius: 12px;
+  background: #fffefa;
+
+  &:hover, &:focus-visible {
+    border-color: #b74719;
+    .caption > :first-child { text-decoration: underline; text-underline-offset: 3px; }
+  }
+}
+
+// One lazy WebP contains five equal horizontal strips. Trim the seams between scenes.
+.art {
+  display: block;
+  aspect-ratio: 3;
+  background: #e9ede2;
+  img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  &[data-scene='live-flights-map'] img { object-position: 50% 0%; }
+  &[data-scene='global-weather'] img { object-position: 50% 25%; }
+  &[data-scene='travel-news-trends'] img { object-position: 50% 50%; }
+  &[data-scene='explore-world-map'] img { object-position: 50% 75%; }
+  &[data-scene='game-zone'] img { object-position: 50% 100%; }
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  font: 600 15px/1.3 'Segoe UI', sans-serif;
+  overflow-wrap: anywhere;
+
+  span[aria-hidden] { color: #a63d13; font-size: 20px; line-height: 1; }
+}
+
+.game {
+  border-color: #25352b;
+  background: #25352b;
+  color: #fffefa;
+
+  .caption { font: 700 20px/1.25 Georgia, serif; padding-bottom: 4px; }
+  .caption span[aria-hidden] { color: #ffc28e; }
+}
+.subtitle {
+  display: block;
+  padding: 0 14px 14px;
+  font: 400 14px/1.4 'Segoe UI', sans-serif;
+  color: #edf0e6;
+}
+
 @media (max-width: 900px) {
-  .panel { display: none; }
+  .panel, .resources { display: none; }
 }

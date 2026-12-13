@@ -11,9 +11,9 @@ function card(country, slug, day, more = {}) {
   };
 }
 
-function feed(archives, service = 'getOtherSectionStories') {
+function feed(archives) {
   const requests = [];
-  const api = load(`src/services/${service}.ts`, {
+  const api = load('src/services/getOtherSectionStories.ts', {
     fetch: async (url, options) => {
       const section = url.searchParams.get('typeOfPage');
       const page = Number(url.searchParams.get('page'));
@@ -28,31 +28,49 @@ function feed(archives, service = 'getOtherSectionStories') {
   return { ...api, requests };
 }
 
-test('section highlights read only the first record of each other archive in navigation order', async () => {
+test('highlights keep navigation order, show the latest pair or a single story and recover failed sections', async () => {
   const archives = {
-    home: [card('home', 'lead', '03'), card('home', 'later-date', '24')],
+    home: [card('home', 'previous', '03'), card('home', 'latest', '10'), card('home', 'older', '01')],
     ukraine: [card('ukraine', 'kyiv', '16', { imageUrl: [{ url: '/kyiv.jpg' }] })],
     poland: [card('poland', 'current', '15')],
     usa: [card('usa', 'public-transport-in-new-york-city-a-2023-travelq-guide', '17', { _id: '6b01affee75e067d28578ed4' })],
     canada: null,
     singapore: [card('singapore', 'wrong-section', '05', { articleUrl: origin + '/poland/other' }), card('singapore', 'runner-up', '06')],
   };
-  const { getSectionHighlights, requests } = feed(archives, 'getSectionHighlights');
-  const leads = await getSectionHighlights('poland');
-  assert.deepEqual(Array.from(leads, row => row.href), [
-    origin + '/lead', origin + '/ukraine/kyiv', origin + '/usa/public-transport-in-new-york-city-2027',
+  const { getSectionHighlights, requests } = feed(archives);
+  const groups = await getSectionHighlights('poland');
+  assert.deepEqual(Array.from(groups, group => Array.from(group, story => story.href)), [
+    [origin + '/latest', origin + '/previous'],
+    [origin + '/ukraine/kyiv'],
+    [origin + '/usa/public-transport-in-new-york-city-2027'],
+    [origin + '/singapore/runner-up'],
   ]);
-  assert.equal(leads[1].image, '/kyiv.jpg');
+  assert.equal(groups[1][0].image, '/kyiv.jpg');
   assert.deepEqual(requests.map(r => r.section), ['home', 'ukraine', 'usa', 'canada', 'australia', 'singapore', 'uncharted-planet']);
-  assert.ok(requests.every(r => r.page === 1 && r.size === 1));
+  assert.ok(requests.every(r => r.page === 1 && r.size === 2));
   archives.canada = [card('canada', 'recovered', '20')];
   const next = await getSectionHighlights('poland');
-  assert.equal(next.at(-1).href, origin + '/canada/recovered');
+  assert.equal(next[3][0].href, origin + '/canada/recovered');
   assert.deepEqual(requests.slice(7).map(r => r.section), ['canada']);
 });
 
+test('highlights skip scheduled stories and duplicates, filling the pair from the next public page', async () => {
+  const { getSectionHighlights, requests } = feed({
+    ukraine: [
+      card('ukraine', 'scheduled', '24', { publicationDate: '2099-01-01' }),
+      card('ukraine', 'first', '15'),
+      card('ukraine', 'copy', '14', { articleUrl: origin + '/ukraine/first?ref=old' }),
+      card('ukraine', 'second', '13'),
+    ],
+  });
+  const groups = await getSectionHighlights('home');
+  assert.equal(groups.length, 1);
+  assert.deepEqual(Array.from(groups[0], story => story.heading), ['first', 'second']);
+  assert.deepEqual(requests.filter(r => r.section === 'ukraine').map(r => r.page), [1, 2]);
+});
+
 test('section highlights have no rows when only the current section has a lead', async () => {
-  const { getSectionHighlights } = feed({ canada: [card('canada', 'only', '01')] }, 'getSectionHighlights');
+  const { getSectionHighlights } = feed({ canada: [card('canada', 'only', '01')] });
   assert.equal((await getSectionHighlights('canada')).length, 0);
 });
 
