@@ -97,7 +97,7 @@ test('image viewer opens original image, closes with Escape/backdrop and restore
   Object.defineProperty(global,'navigator',{configurable:true,value:dom.window.navigator});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');this.querySelector('button')?.focus();};
   dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
-  const Viewer=component('src/components/Post/ArticleImageViewer.tsx',{'@/defaultData/editorialCopy':{editorialCopy:copy}}, {document,window:dom.window,Element:dom.window.Element});
+  const Viewer=component('src/components/Post/ArticleImageViewer.tsx',{'@/defaultData/editorialCopy':{editorialCopy:copy},'@/utils/trackWeatherLink':{trackWeatherLink:()=>{}}}, {document,window:dom.window,Element:dom.window.Element});
   const {createRoot}=require('react-dom/client'); const root=createRoot(document.querySelector('#root'));
   try {
     React.act(()=>root.render(React.createElement(Viewer,{language:'pl'},React.createElement('figure',null,React.createElement('button',{'data-article-image':'/original.jpg',id:'open'},React.createElement('img',{alt:'Full photo'})),React.createElement('figcaption',null,'Credit')))));
@@ -147,3 +147,69 @@ test('author avatar handles an image that failed before hydration and upgrades C
     if(old.navigator)Object.defineProperty(global,'navigator',old.navigator);else delete global.navigator;
   }
 });
+
+const origin = 'https://www.thewandered.com';
+
+for (const [path, stop, marker, label] of [
+  ['/usa/richmond-to-chicago-road-trip', 'big-meadows', 'https://www.nps.gov/shen/planyourvisit/driving-skyline-drive.htm', 'Big Meadows'],
+  ['/canada/48-hours-in-montreal-without-a-car', 'mount-royal', 'https://montreal.ca/en/places/kondiaronk-lookout', 'Mount Royal'],
+]) {
+  const article = origin + path;
+  const forecast = '/travel-resources?stop=' + stop + '#global-weather';
+  const markup = '<p>Visit <a href="' + marker + '">the stop</a>.</p>';
+  const other = '<p><a href="https://example.org/info">More information</a></p>';
+
+  test('one server-rendered forecast link after the right guide paragraph: ' + stop, () => {
+    const renderGuide = html => render(html, [], 'en', article);
+    const html = renderGuide(markup + other);
+    const dom = new JSDOM(html, { url: article });
+    const links = dom.window.document.querySelectorAll('p > a');
+    assert.deepEqual(Array.from(links, a => a.getAttribute('href')), [marker, forecast, 'https://example.org/info']);
+    assert.ok(links[1].textContent.includes(label));
+    assert.equal(links[1].target, '');
+    assert.equal(renderGuide(html), html);
+    dom.window.close();
+
+    const existing = markup + '<p><a href="' + origin + forecast + '">Editor’s link</a></p>';
+    assert.equal(renderGuide(existing), existing);
+    assert.equal(renderGuide(other), other);
+    assert.equal(renderGuide(markup + markup), markup + markup);
+    assert.equal(render(markup, [], 'en', origin + '/usa/other'), markup);
+    assert.equal(render(markup, [], 'pl', article), markup);
+  });
+
+  test('guide and forecast clicks have matching IDs and no arbitrary URL parameters: ' + stop, () => {
+    const dom = new JSDOM('<a><span>Forecast</span></a>', { url: article + '?extra=private' });
+    const { window } = dom;
+    const link = window.document.querySelector('a');
+    const calls = [];
+    const { trackWeatherLink } = load('src/utils/trackWeatherLink.ts', {
+      window, Element: window.Element,
+      require: id => {
+        if (id === '@next/third-parties/google') return { sendGAEvent: (type, name, params) => calls.push([type, name, { ...params }]) };
+        if (id === '@/utils/weatherGuides') return load('src/utils/weatherGuides.ts');
+        return require(id);
+      },
+    });
+    function click(href, button = 0, defaultPrevented = false) {
+      link.href = href;
+      trackWeatherLink({ target: link.firstChild, type: button ? 'auxclick' : 'click', button, defaultPrevented });
+    }
+    click('/travel-resources#global-weather');
+    click('https://example.org' + forecast);
+    click(forecast.replace('stop=', 'extra=private&stop='));
+    click(forecast, 2);
+    click(forecast, 0, true);
+    click(forecast);
+    const common = { tool: 'weather', guide_path: path, stop_id: stop };
+    assert.deepEqual(calls, [['event', 'article_to_tool', { ...common, action: 'guide', link_url: origin + forecast }]]);
+    window.history.replaceState({}, '', forecast);
+    click(path, 1);
+    click(marker);
+    assert.deepEqual(calls.slice(1), [
+      ['event', 'tool_to_guide', { ...common, action: window.location.hostname, link_url: article }],
+      ['event', 'tool_source_click', { tool: 'weather', action: new URL(marker).hostname }],
+    ]);
+    dom.window.close();
+  });
+}

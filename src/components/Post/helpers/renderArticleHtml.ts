@@ -1,3 +1,4 @@
+import { addArticleForecast } from '@/components/Post/helpers/articleWeather';
 import { prepareArticleTables } from '@/components/Post/helpers/articleTables';
 import { JSDOM } from 'jsdom';
 import DOMPurify from 'isomorphic-dompurify';
@@ -17,6 +18,7 @@ export function renderArticleHtml(markup: string, imageUrls: ImageUrlInput[], la
       section.innerHTML = heading.innerHTML; heading.replaceWith(section);
     });
     prepareArticleTables(document, language, articleUrl);
+    if (language === 'en') addArticleForecast(document, articleUrl);
     document.querySelectorAll('[style]').forEach((element) => element.removeAttribute('style'));
     const headings = Array.from(document.querySelectorAll('h2,h3,h4,h5,h6'));
     const baseLevel = Math.min(6, ...headings.map(heading => Number(heading.tagName.slice(1))));
