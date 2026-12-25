@@ -3,18 +3,16 @@
 import { sendGAEvent } from '@next/third-parties/google';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { stops, forecastDays, defaultTimes, amountLabel, drierTime } from '@/utils/weather';
+import { stops, windyLinks, forecastDays, defaultTimes, amountLabel, drierTime } from '@/utils/weather';
 import type { Forecast, Day, LocalHour } from '@/utils/weather';
 import type { Place } from '@/utils/weatherCities';
 import CitySearch from './CitySearch';
 import styles from '../Travel-resources.module.scss';
 import s from './Weather.module.scss';
 
-const examples = [
-  { id: '5128581', name: 'New York City' }, { id: '1850147', name: 'Tokyo' },
-  { id: 'big-meadows', name: 'Shenandoah' }, { id: 'mount-royal', name: 'Mount Royal' }
-];
-type Selection = Pick<Place, 'id' | 'name'>;
+const guideLabels: Record<string, string> = {
+  'big-meadows': 'Shenandoah', 'mount-royal': 'Mount Royal',
+};
 type Result = Forecast & { place: Place };
 
 function track(name: string, value: string) {
@@ -134,18 +132,16 @@ function WeatherCard({ result, metric, now }: { result: Result; metric: boolean;
   );
 }
 
-export default function WeatherWidget() {
+export default function WeatherWidget({ initialPlace }: { initialPlace: Place }) {
   const [metric, setMetric] = useState(false);
-  const [selected, setSelected] = useState<Selection>();
+  const [selected, setSelected] = useState(initialPlace);
+  const map = windyLinks(selected, metric);
   const [forecast, setForecast] = useState<Result>();
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(0);
   const section = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const stop = new URLSearchParams(window.location.search).get('stop');
-    const saved = stops.find(p => p.id === stop);
-    if (saved) setSelected(saved);
     if (!section.current || !('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
@@ -157,15 +153,14 @@ export default function WeatherWidget() {
     return () => observer.disconnect();
   }, []);
 
-  function select(place: Selection, action: string) {
+  function select(place: Place, action: string) {
     setForecast(undefined);
     setFailed(false);
-    setSelected({ id: place.id, name: place.name });
+    setSelected({ ...place });
     if (action !== 'retry') track('destination_select', action);
   }
 
   useEffect(() => {
-    if (!selected) return;
     const request = new AbortController();
     const id = selected.id;
     async function load() {
@@ -205,32 +200,43 @@ export default function WeatherWidget() {
       <p className={styles.description}>Find a city worldwide and compare two times on any of the next seven days. All times are local to your destination.</p>
       <CitySearch choose={city => select(city, 'search')} />
       <div className={s.quick} role="group" aria-label="Quick destinations">
-        {examples.map(p => <button key={p.id} type="button" aria-pressed={selected?.id === p.id}
-          onClick={() => select(p, 'shortcut')}>{p.name}</button>)}
+        {stops.map(p => <button key={p.id} type="button" aria-pressed={selected.id === p.id}
+          onClick={() => select(p, 'shortcut')}>{guideLabels[p.id] ?? p.name}</button>)}
       </div>
       <noscript>Enable JavaScript to search cities, or use the Windy map link below.</noscript>
       <div aria-live="polite">
         {forecast && <span className={s.sr}>Forecast loaded for {forecast.place.name}, {forecast.place.country}.</span>}
-        {selected && !forecast && (failed
+        {!forecast && (failed
           ? <p className={s.retry}>Forecast unavailable for {selected.name}. <button type="button" onClick={() => select(selected, 'retry')}>Try again</button></p>
-          : <p className={s.retry}>Loading forecast for {selected.name}…</p>)}
+          : <p className={s.loading}>Loading forecast for {selected.name}…</p>)}
       </div>
       {forecast && <WeatherCard key={forecast.place.id} result={forecast} now={now} metric={metric} />}
+      <h3 className={s.mapTitle}>Windy map · {selected.name}</h3>
+      <p className={s.mapNote}>Explore nearby conditions. Windy uses its own forecast model and timeline.</p>
+      <iframe
+        className={styles.iframe}
+        title={`Windy weather map centered on ${selected.name}, ${selected.country}`}
+        src={map.embed}
+        width={960}
+        height={450}
+        loading="lazy"
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
       <div className={s.links} onClick={e => {
         const link = (e.target as HTMLElement).closest('a');
         if (link) track(link.pathname.startsWith('/usa/') || link.pathname.startsWith('/canada/') ? 'tool_to_guide' : 'tool_source_click', link.hostname);
       }}>
-        {selected?.id === 'big-meadows' && <>
+        {selected.id === 'big-meadows' && <>
           <a href="/usa/richmond-to-chicago-road-trip">Richmond to Chicago guide</a>
           <a href="https://www.nps.gov/shen/planyourvisit/conditions.htm">Road conditions</a>
         </>}
-        {selected?.id === 'mount-royal' && <>
+        {selected.id === 'mount-royal' && <>
           <a href="/canada/48-hours-in-montreal-without-a-car">Montréal weekend guide</a>
           <a href="https://www.marchespublics-mtl.com/en/markets/jean-talon-market">Market hours</a>
         </>}
-        <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Open Windy map ↗︎</a>
+        <a href={map.full} target="_blank" rel="noopener noreferrer">Open Windy map ↗︎</a>
       </div>
-      <p className={s.credit}>Forecast by <a href="https://api.met.no/">MET Norway</a>. City data from <a href="https://www.geonames.org/">GeoNames</a>.
+      <p className={s.credit}>Forecast comparison by <a href="https://api.met.no/">MET Norway</a>. City data from <a href="https://www.geonames.org/">GeoNames</a>.
         {' '}<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The Wandered indexes locations and converts times and units. Check local alerts before traveling.</p>
     </section>
   );

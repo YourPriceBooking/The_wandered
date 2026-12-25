@@ -1,4 +1,5 @@
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
+import { defaultCity, stops } from '@/utils/weather';
 import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
 import FlightMap from "./components/FlightMap";
 import WeatherWidget from "./components/WeatherWidget";
@@ -11,7 +12,8 @@ export const metadata = pageMetadata({
   path: '/travel-resources', image: socialImage('travel-resources', 'Travel tools: flights, weather, news and maps'),
 });
 
-export default function TravelResourcesPage() {
+export default function TravelResourcesPage({ searchParams }: { searchParams: { stop?: string | string[] } }) {
+  const initialPlace = stops.find(place => place.id === searchParams.stop) ?? defaultCity;
   return (
     <main className={s.main}>
       <ExploreLayout path="/travel-resources">
@@ -24,7 +26,7 @@ export default function TravelResourcesPage() {
 
         <div className={s.grid}>
           <FlightMap />
-          <WeatherWidget />
+          <WeatherWidget key={initialPlace.id} initialPlace={initialPlace} />
           <NewsFeed />
           <WorldMap />
         </div>

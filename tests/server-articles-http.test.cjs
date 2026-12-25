@@ -399,7 +399,7 @@ for (const [country, language, updated] of [['usa','en','Updated'],['ukraine','u
   });
 }
 
-test('travel resources expose a worldwide city search, weather sources and three independent embeds', async () => {
+test('travel resources open New York City with a worldwide search and an embedded Windy map', async () => {
   const { response, dom } = await page('/travel-resources');
   const d = dom.window.document;
   assert.equal(response.status, 200);
@@ -420,13 +420,25 @@ test('travel resources expose a worldwide city search, weather sources and three
   assert.ok(weather.querySelector('a[href="https://api.met.no/"]'));
   assert.ok(weather.querySelector('a[href="https://www.geonames.org/"]'));
   assert.ok(weather.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]'));
-  const map = weather.querySelector('a[href="https://www.windy.com/"]');
+  const active = weather.querySelectorAll('[aria-label="Quick destinations"] button[aria-pressed="true"]');
+  assert.equal(active.length, 1);
+  assert.equal(active[0].textContent, 'New York City');
+  const frame = weather.querySelector('iframe');
+  assert.match(frame.title, /New York City/);
+  assert.equal(frame.getAttribute('loading'), 'lazy');
+  assert.equal(frame.closest('a'), null);
+  const src = new URL(frame.src);
+  assert.equal(src.origin, 'https://embed.windy.com');
+  assert.equal(src.searchParams.get('overlay'), 'temp');
+  assert.equal(src.searchParams.get('metricTemp'), '°F');
+  assert.equal(src.searchParams.get('lat'), '40.7143');
+  assert.equal(src.searchParams.get('lon'), '-74.0060');
+  const map = weather.querySelector('a[href^="https://www.windy.com/"]');
   assert.equal(map.target, '_blank');
   assert.ok(map.relList.contains('noopener') && map.relList.contains('noreferrer'));
-  assert.equal(weather.querySelector('iframe'), null);
   assert.equal(d.querySelector('a[href="/travel-resources/global-weather"]'), null);
-  assert.equal(d.querySelectorAll('main iframe').length, 3);
-  const titles = [];
+  assert.equal(d.querySelectorAll('main iframe').length, 4);
+  const titles = [frame.title];
   for (const [id, src, sourceUrl] of expected) {
     const section = d.getElementById(id); assert.ok(section);
     const heading = section.querySelector('h2'); assert.ok(heading);
@@ -447,12 +459,28 @@ test('travel resources expose a worldwide city search, weather sources and three
     assert.ok(link.textContent.includes('new tab'));
     assert.equal(d.querySelector(`a[href="/travel-resources/${id}"]`), null);
   }
-  assert.equal(new Set(titles).size, 3);
+  assert.equal(new Set(titles).size, 4);
   assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com/travel-resources');
   assert.ok(d.querySelector('meta[property="og:image"]').content.startsWith('https://'));
   assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
   assert.ok(d.querySelector('meta[name="twitter:image"]').content.startsWith('https://'));
   dom.window.close();
+});
+
+test('the first forecast and map honor guide links, with New York as the fallback', async () => {
+  for (const [stop, label, name, lat] of [
+    ['big-meadows', 'Shenandoah', 'Big Meadows', '38.5177'],
+    ['mount-royal', 'Mount Royal', 'Kondiaronk Lookout', '45.5034'],
+    ['unknown', 'New York City', 'New York City', '40.7143'],
+  ]) {
+    const { dom } = await page('/travel-resources?stop=' + stop);
+    const section = dom.window.document.getElementById('global-weather');
+    const button = section.querySelector('[aria-label="Quick destinations"] button[aria-pressed="true"]');
+    assert.equal(button.textContent, label);
+    assert.ok(section.textContent.includes('Loading forecast for ' + name));
+    assert.equal(new URL(section.querySelector('iframe').src).searchParams.get('lat'), lat);
+    dom.window.close();
+  }
 });
 
 test('production city lookup distinguishes locations without contacting the forecast service', async () => {

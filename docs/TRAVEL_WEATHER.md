@@ -1,6 +1,6 @@
 # Travel Resources weather
 
-The city selector lives at `/travel-resources#global-weather`. The guide shortcuts also accept `?stop=big-meadows#global-weather` and `?stop=mount-royal#global-weather`. Regular searches stay on the original page. No browser location permission or provider key is needed.
+The city selector at `/travel-resources#global-weather` opens New York City by default. A valid guide stop takes priority. Automatic selections do not fire a manual selection event. The guide shortcuts also accept `?stop=big-meadows#global-weather` and `?stop=mount-royal#global-weather`. Regular searches stay on the original page. No browser location permission or provider key is needed.
 
 ## Run and test
 
@@ -9,6 +9,8 @@ The city selector lives at `/travel-resources#global-weather`. The guide shortcu
 - Local builds reuse a validated copy for 30 days. If refresh fails, a validated existing copy remains usable. Without a valid copy, the build stops before release. Run `npm run weather:refresh` and restart the Node process to use new files. Each worker lazily builds one in-memory index on first use.
 - Run `npm run test:weather` for fixture tests, then `npm run build`, `npx tsc --noEmit --incremental false` and `npm run test:server-articles:http`. The HTTP tests use local city data and check the three remaining embeds and legacy redirects.
 - Smoke test two cities called Paris, select a result with the keyboard, compare times on a later day, switch units and try a failed forecast. Check that the selected city and local date agree on mobile and desktop.
+
+The embedded Windy map starts at the selected destination and remains available even when the point forecast fails. Its timeline is independent of the two comparison times. The browser contacts Windy when the widget loads, sharing the city center and unit settings. Keep the [official widget](https://www.windy.com/widgets) and its clickable branding intact for this [editorial use](https://account.windy.com/agreements/windy-terms-of-use).
 
 ## Data and operating limits
 
