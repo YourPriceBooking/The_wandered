@@ -18,7 +18,7 @@ export default function TravelResourcesPage() {
         <header className={s.header}>
           <h1 className={s.headerTitle}>🌍 Travel Tools Dashboard</h1>
           <p className={s.headerDescription}>
-            Plan your next trip with live flight tracking, weather maps, travel headlines and a world map. Explore the tools below or open their providers in a new tab.
+            Plan your next trip with live flight tracking, city weather forecasts, travel headlines and a world map. Explore the tools below or open their providers in a new tab.
           </p>
         </header>
 

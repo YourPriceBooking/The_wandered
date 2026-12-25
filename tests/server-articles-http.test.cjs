@@ -399,18 +399,33 @@ for (const [country, language, updated] of [['usa','en','Updated'],['ukraine','u
   });
 }
 
-test('travel resources retain four interactive providers without dead link wrappers', async () => {
+test('travel resources expose a worldwide city search, weather sources and three independent embeds', async () => {
   const { response, dom } = await page('/travel-resources');
   const d = dom.window.document;
   assert.equal(response.status, 200);
   assert.equal(d.querySelectorAll('h1').length, 1);
   const expected = [
     ['live-flights-map', 'https://globe.adsbexchange.com/', 'https://globe.adsbexchange.com/'],
-    ['global-weather', 'https://embed.windy.com/embed2.html?width=650&height=400&level=surface&overlay=temperature&menu=&marker=true', 'https://www.windy.com/'],
     ['travel-news-trends', 'https://rss.bloople.net/?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dtravel%26hl%3Den-US%26gl%3DUS%26ceid%3DUS%3Aen&showtitle=false&type=html', 'https://news.google.com/search?q=travel&hl=en-US&gl=US&ceid=US%3Aen'],
     ['explore-world-map', 'https://www.openstreetmap.org/export/embed.html', 'https://www.openstreetmap.org/'],
   ];
-  assert.equal(d.querySelectorAll('main iframe').length, 4);
+  const weather = d.getElementById('global-weather');
+  assert.ok(weather);
+  assert.equal(weather.getAttribute('aria-labelledby'), weather.querySelector('h2').id);
+  assert.equal(weather.querySelector('h2').textContent, 'Travel Weather Forecasts by Destination');
+  assert.match(weather.querySelector('p').textContent, /local to your destination/);
+  assert.ok(weather.querySelector('form[role="search"] input[role="combobox"][aria-label]'));
+  assert.ok(weather.querySelector('button[type="submit"]'));
+  assert.ok(weather.querySelector('button[aria-pressed="true"]').textContent.includes('°F'));
+  assert.ok(weather.querySelector('a[href="https://api.met.no/"]'));
+  assert.ok(weather.querySelector('a[href="https://www.geonames.org/"]'));
+  assert.ok(weather.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]'));
+  const map = weather.querySelector('a[href="https://www.windy.com/"]');
+  assert.equal(map.target, '_blank');
+  assert.ok(map.relList.contains('noopener') && map.relList.contains('noreferrer'));
+  assert.equal(weather.querySelector('iframe'), null);
+  assert.equal(d.querySelector('a[href="/travel-resources/global-weather"]'), null);
+  assert.equal(d.querySelectorAll('main iframe').length, 3);
   const titles = [];
   for (const [id, src, sourceUrl] of expected) {
     const section = d.getElementById(id); assert.ok(section);
@@ -432,7 +447,7 @@ test('travel resources retain four interactive providers without dead link wrapp
     assert.ok(link.textContent.includes('new tab'));
     assert.equal(d.querySelector(`a[href="/travel-resources/${id}"]`), null);
   }
-  assert.equal(new Set(titles).size, 4);
+  assert.equal(new Set(titles).size, 3);
   assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com/travel-resources');
   assert.ok(d.querySelector('meta[property="og:image"]').content.startsWith('https://'));
   assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
@@ -440,11 +455,25 @@ test('travel resources retain four interactive providers without dead link wrapp
   dom.window.close();
 });
 
+test('production city lookup distinguishes locations without contacting the forecast service', async () => {
+  for (const [name, country, region] of [['Paris, TX', 'US', 'Texas'], ['Paris, France', 'FR'], ['東京', 'JP'], ['Київ', 'UA']]) {
+    const response = await fetch(base + '/api/travel-weather?q=' + encodeURIComponent(name));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex');
+    const cities = await response.json();
+    assert.ok(cities.length > 0 && cities.length <= 8);
+    assert.equal(cities[0].code, country);
+    if (region) assert.equal(cities[0].region, region);
+  }
+  const invalid = await fetch(base + '/api/travel-weather?lat=1&lon=2');
+  assert.equal(invalid.status, 400);
+});
+
 test('retired travel tool URLs redirect permanently to their matching dashboard sections', async () => {
   const dashboard = await page('/travel-resources');
   try {
     for (const tool of ['live-flights-map', 'travel-news-trends', 'global-weather', 'explore-world-map']) {
-      assert.ok(dashboard.dom.window.document.getElementById(tool)?.querySelector('iframe'));
+      assert.ok(dashboard.dom.window.document.getElementById(tool)?.querySelector(tool === 'global-weather' ? '[role=combobox]' : 'iframe'));
       for (const query of ['', '?utm_source=legacy']) {
         const response = await fetch(`${base}/travel-resources/${tool}${query}`, { redirect: 'manual' });
         assert.equal(response.status, 308);

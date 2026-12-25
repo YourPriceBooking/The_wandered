@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/weather-data.cjs",
     "dev": "next dev",
+    "prebuild": "node scripts/weather-data.cjs",
+    "weather:refresh": "node scripts/weather-data.cjs --refresh",
+    "test:weather": "node --test tests/weather-*.test.cjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -67,6 +71,7 @@
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-simple-import-sort": "^10.0.0",
     "eslint-plugin-storybook": "^0.6.13",
+    "fflate": "0.8.2",
     "prettier": "^2.8.8",
     "typescript": "^5.3.3"
   }

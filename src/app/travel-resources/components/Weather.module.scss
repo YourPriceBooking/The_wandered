@@ -1,0 +1,123 @@
+.weather {
+  --pine: #243f33;
+  --line: #cbd5ca;
+  min-width: 0;
+  color: #202622;
+  button, input, select {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font: inherit;
+    color: inherit;
+    background: white;
+    border: 1px solid var(--line);
+  }
+  button, select { cursor: pointer; font-size: 15px; font-weight: 600; }
+  button:hover, select:hover { border-color: var(--pine); }
+  button[aria-pressed=true], button[type=submit] { background: var(--pine); color: white; border-color: var(--pine); }
+  a { text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid #aa471c; outline-offset: 2px; }
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  h2 { margin: 0; line-height: 1.25; }
+  div { display: flex; gap: 3px; }
+  button { width: 44px; padding: 0; }
+}
+.search {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  input { width: 100%; min-width: 0; font-size: 16px; }
+}
+.results {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: white;
+  box-shadow: 0 8px 24px #152c2026;
+  overflow: hidden;
+  ul { max-height: min(320px, 42vh); overflow-y: auto; }
+  p, li { padding: 12px 14px; line-height: 1.35; overflow-wrap: anywhere; }
+  li { cursor: pointer; border-bottom: 1px solid #eef1eb; }
+  li:hover, li[aria-selected=true] { background: #edf2e8; }
+  span { color: #475e52; font-size: 14px; margin-left: 4px; }
+}
+.quick, .links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.quick button { font-size: 14px; padding: 0 12px; }
+.card {
+  margin-top: 16px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.destination {
+  position: relative;
+  background: #edf0e6;
+  color: var(--pine);
+  padding: 17px 20px;
+  div { position: relative; z-index: 1; max-width: 70%; overflow-wrap: anywhere; }
+  h3 { font: 700 27px/1.15 Georgia, serif; }
+  p { margin: 4px 0; font-size: 15px; }
+  small { font-size: 13px; color: #41564b; }
+  svg { position: absolute; right: 0; bottom: 0; width: 38%; max-height: 100%; mask-image: linear-gradient(to right, transparent, black 28%); }
+}
+.days {
+  display: flex;
+  overflow-x: auto;
+  padding: 12px;
+  gap: 6px;
+  button { flex: 1 0 68px; padding: 5px 0; line-height: 1.25; }
+  span { display: block; font-size: 13px; font-weight: 400; }
+}
+.readings { display: flex; margin: 4px 0 16px; }
+.reading {
+  flex: 1;
+  padding: 0 20px;
+  min-width: 0;
+  color: var(--pine);
+  & + & { border-left: 1px solid var(--line); }
+  select { max-width: 100%; padding: 0 6px; }
+  strong { font-size: 34px; display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; letter-spacing: -1px; }
+  b { font-weight: 600; font-size: 15px; }
+  dl div { display: flex; justify-content: space-between; gap: 4px; margin-top: 10px; font-size: 14px; }
+  dt { color: #506457; }
+  dd { font-weight: 600; }
+}
+.advice, .retry { font-size: 15px; line-height: 1.5; background: #fbfaf5; padding: 14px 20px; border-top: 1px solid #e0e5da; }
+.retry { margin-top: 12px; }
+.links {
+  gap: 4px 16px;
+  a { color: #953a16; font-size: 15px; font-weight: 600; padding: 10px 0; }
+}
+.credit { color: #506356; font-size: 13px; line-height: 1.55; }
+.sr { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 600px) {
+  .days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .reading strong { font-size: 29px; gap: 5px; }
+  .reading svg { width: 35px; height: 34px; }
+  .destination {
+    padding: 14px;
+    h3 { font-size: 22px; }
+    svg { width: 35%; }
+  }
+  .reading {
+    padding: 0 12px;
+    select { font-size: 14px; width: 100%; }
+    dl div { display: block; }
+    dd { margin-top: 3px; }
+    b { font-size: 14px; }
+  }
+  .quick { display: grid; grid-template-columns: 1fr 1fr; }
+  .quick button { padding: 0 4px; }
+  .advice { padding: 14px; }
+  .search input { padding: 0 8px; }
+  .search button { padding: 0 10px; }
+}
