@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { stops, windyLinks, forecastDays, defaultTimes, amountLabel, drierTime } from '@/utils/weather';
 import type { Forecast, Day, LocalHour } from '@/utils/weather';
 import type { Place } from '@/utils/weatherCities';
+import { trackWeatherLink } from '@/utils/trackWeatherLink';
+import { weatherGuides } from '@/utils/weatherGuides';
 import CitySearch from './CitySearch';
 import styles from '../Travel-resources.module.scss';
 import s from './Weather.module.scss';
@@ -136,6 +138,7 @@ export default function WeatherWidget({ initialPlace }: { initialPlace: Place })
   const [metric, setMetric] = useState(false);
   const [selected, setSelected] = useState(initialPlace);
   const map = windyLinks(selected, metric);
+  const guide = weatherGuides.find(item => item.stop === selected.id);
   const [forecast, setForecast] = useState<Result>();
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(0);
@@ -222,18 +225,12 @@ export default function WeatherWidget({ initialPlace }: { initialPlace: Place })
         loading="lazy"
         referrerPolicy="strict-origin-when-cross-origin"
       />
-      <div className={s.links} onClick={e => {
-        const link = (e.target as HTMLElement).closest('a');
-        if (link) track(link.pathname.startsWith('/usa/') || link.pathname.startsWith('/canada/') ? 'tool_to_guide' : 'tool_source_click', link.hostname);
-      }}>
-        {selected.id === 'big-meadows' && <>
-          <a href="/usa/richmond-to-chicago-road-trip">Richmond to Chicago guide</a>
-          <a href="https://www.nps.gov/shen/planyourvisit/conditions.htm">Road conditions</a>
-        </>}
-        {selected.id === 'mount-royal' && <>
-          <a href="/canada/48-hours-in-montreal-without-a-car">Montréal weekend guide</a>
-          <a href="https://www.marchespublics-mtl.com/en/markets/jean-talon-market">Market hours</a>
-        </>}
+      <div className={s.links} onClick={trackWeatherLink} onAuxClick={trackWeatherLink}>
+        {guide && <a href={guide.article}>{guide.label}</a>}
+        {selected.id === 'big-meadows' &&
+          <a href="https://www.nps.gov/shen/planyourvisit/conditions.htm">Road conditions</a>}
+        {selected.id === 'mount-royal' &&
+          <a href="https://www.marchespublics-mtl.com/en/markets/jean-talon-market">Market hours</a>}
         <a href={map.full} target="_blank" rel="noopener noreferrer">Open Windy map ↗︎</a>
       </div>
       <p className={s.credit}>Forecast comparison by <a href="https://api.met.no/">MET Norway</a>. City data from <a href="https://www.geonames.org/">GeoNames</a>.

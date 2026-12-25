@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { editorialCopy } from '@/defaultData/editorialCopy';
+import { trackWeatherLink } from '@/utils/trackWeatherLink';
 import s from './ArticleImageViewer.module.scss';
 
 export default function ArticleImageViewer({ children, language }: { children: React.ReactNode; language: 'en' | 'uk' | 'pl' }) {
@@ -21,7 +22,8 @@ export default function ArticleImageViewer({ children, language }: { children: R
       opener.current?.focus({ preventScroll: true });
     };
   }, [image]);
-  return <div className={s.mediaRoot} onClick={event => {
+  return <div className={s.mediaRoot} onAuxClick={trackWeatherLink} onClick={event => {
+    trackWeatherLink(event);
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-article-image]') : null;
     if (!button) return;
     const source = button.dataset.articleImage;
