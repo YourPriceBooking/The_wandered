@@ -57,3 +57,6 @@ _temp*
 # Local release audit output
 /seo-release-report.json
 /seo-http-tests.log
+
+# GeoNames city index, prepared locally before dev/build
+/.weather-data/
