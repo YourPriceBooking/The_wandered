@@ -14,6 +14,22 @@ const sample = (offset, data) => ({
 });
 const payload = (timeseries = [sample(24)], updated_at = iso(0)) => ({ properties: { meta: { updated_at }, timeseries } });
 
+test('the Windy map follows the destination and unit system', () => {
+  const { defaultCity, stops, windyLinks } = load('src/utils/weather.ts');
+  assert.equal(defaultCity.id, '5128581');
+  assert.equal(defaultCity.timezone, 'America/New_York');
+  const us = new URL(windyLinks(defaultCity, false).embed);
+  assert.equal(us.searchParams.get('metricWind'), 'mph');
+  assert.equal(us.searchParams.get('metricRain'), 'in');
+  const tokyo = stops.find(p => p.name === 'Tokyo');
+  const links = windyLinks(tokyo, true);
+  const params = new URL(links.embed).searchParams;
+  assert.equal(params.get('metricTemp'), '°C');
+  assert.equal(params.get('metricWind'), 'km/h');
+  assert.equal(params.get('metricRain'), 'mm');
+  assert.ok(links.full.includes(params.get('lat') + ',' + params.get('lon')));
+});
+
 test('precipitation keeps its actual interval and missing amounts never become zero', () => {
   const { hours } = parseForecast(payload([
     sample(1, { next_1_hours: period(0), next_6_hours: period(8) }),

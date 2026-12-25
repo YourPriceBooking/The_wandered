@@ -1,9 +1,33 @@
 import type { Place } from '@/utils/weatherCities';
 
+// Keep the quick destinations available without building the worldwide index
+// on a dashboard visit. City IDs and coordinates come from GeoNames cities500.
+export const defaultCity: Place = {
+  id: '5128581', name: 'New York City', region: 'New York', country: 'United States',
+  code: 'US', timezone: 'America/New_York', lat: 40.71427, lon: -74.00597,
+};
+
 export const stops: Place[] = [
+  defaultCity,
+  { id: '1850147', name: 'Tokyo', region: 'Tokyo', country: 'Japan', code: 'JP', timezone: 'Asia/Tokyo', lat: 35.6895, lon: 139.69171 },
   { id: 'big-meadows', name: 'Big Meadows', region: 'Shenandoah, Virginia', country: 'United States', code: 'US', timezone: 'America/New_York', lat: 38.5177, lon: -78.4367 },
   { id: 'mount-royal', name: 'Kondiaronk Lookout', region: 'Montréal, Quebec', country: 'Canada', code: 'CA', timezone: 'America/Toronto', lat: 45.5034, lon: -73.587 },
 ];
+
+export function windyLinks(place: Place, metric: boolean) {
+  const lat = place.lat.toFixed(4);
+  const lon = place.lon.toFixed(4);
+  const query = new URLSearchParams({
+    type: 'map', location: 'coordinates', lat, lon, zoom: '7',
+    overlay: 'temp', product: 'ecmwf', level: 'surface',
+    metricTemp: metric ? '°C' : '°F', metricWind: metric ? 'km/h' : 'mph',
+    metricRain: metric ? 'mm' : 'in',
+  });
+  return {
+    embed: 'https://embed.windy.com/embed.html?' + query.toString(),
+    full: 'https://www.windy.com/?temp,' + lat + ',' + lon + ',7',
+  };
+}
 
 export type Hour = {
   time: string;
