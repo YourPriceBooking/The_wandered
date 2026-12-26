@@ -1,9 +1,13 @@
+'use client';
+
+import { useState } from 'react';
+
+import type { Airport } from '@/utils/airports';
+import AirportPicker from './AirportPicker';
 import shared from '../Travel-resources.module.scss';
 import s from './FlightMap.module.scss';
 
-const mapUrl = 'https://globe.adsbexchange.com/';
-
-// Only list codes for which the FAA returns an airport-specific report.
+// A small native fallback for readers without JavaScript.
 const airports = [
   ['ATL', 'Atlanta'], ['AUS', 'Austin'], ['BWI', 'Baltimore'], ['BOS', 'Boston'],
   ['CLT', 'Charlotte'], ['MDW', 'Chicago Midway'], ['ORD', 'Chicago O’Hare'],
@@ -31,6 +35,9 @@ const airlines = [
 ];
 
 export default function FlightMap() {
+  const [selected, choose] = useState<Airport | null>(null);
+  const mapUrl = 'https://globe.adsbexchange.com/' +
+    (selected ? '?lat=' + selected.lat + '&lon=' + selected.lon + '&zoom=11' : '');
   return (
     <section id="live-flights-map" aria-labelledby="live-flights-map-title" className={s.flights}>
       <div className={s.heading}>
@@ -40,23 +47,25 @@ export default function FlightMap() {
         </a>
       </div>
       <p className={shared.description}>
-        Follow aircraft on the map below. Check for delays at both your departure and arrival airports, then confirm your flight with the airline.
+        Find an airport worldwide to see nearby aircraft and open its flight board. Check both airports for delays and confirm your flight with the airline.
       </p>
       <div className={s.checks}>
         <div>
-          <h3><label htmlFor="flight-airport">U.S. airport delays</label></h3>
-          <form action="https://www.fly.faa.gov/fly/flyfaa/flyfaaindex" method="get" target="_blank" rel="noopener noreferrer">
-            <select id="flight-airport" name="ARPT" defaultValue="" required>
-              <option value="" disabled>Choose an airport</option>
-              {airports.map(([code, city]) => (
-                <option key={code} value={code}>{code} · {city}</option>
-              ))}
-            </select>
-            <input type="hidden" name="p" value="1" />
-            <button type="submit">Check FAA <span aria-hidden="true">↗</span></button>
-          </form>
+          <AirportPicker selected={selected} choose={choose}>
+            <h3><label htmlFor="flight-airport">U.S. airport delays</label></h3>
+            <form action="https://www.fly.faa.gov/fly/flyfaa/flyfaaindex" method="get" target="_blank" rel="noopener noreferrer">
+              <select id="flight-airport" name="ARPT" defaultValue="" required>
+                <option value="" disabled>Choose an airport</option>
+                {airports.map(([code, city]) => (
+                  <option key={code} value={code}>{code} · {city}</option>
+                ))}
+              </select>
+              <input type="hidden" name="p" value="1" />
+              <button type="submit">Check FAA <span aria-hidden="true">↗</span></button>
+            </form>
+          </AirportPicker>
           <a className={s.national} href="https://nasstatus.faa.gov/" target="_blank" rel="noopener noreferrer">
-            See nationwide FAA delays <span aria-hidden="true">↗</span>
+            See U.S. delays on FAA <span aria-hidden="true">↗</span>
           </a>
         </div>
         <div>
@@ -72,9 +81,12 @@ export default function FlightMap() {
           </ul>
         </div>
       </div>
-      <iframe className={shared.iframe} title="Live aircraft tracking map from ADS-B Exchange"
+      <iframe className={shared.iframe} title={'Live aircraft tracking map from ADS-B Exchange' + (selected ? ' near ' + selected.code : '')}
         src={mapUrl} width={960} height={450} loading="lazy" />
-      <p className={s.credit}>Data courtesy of ADS-B Exchange. Aircraft coverage varies by location.</p>
+      <p className={s.credit}>
+        Aircraft data courtesy of ADS-B Exchange. Coverage varies by location. Airport directory from{' '}
+        <a href="https://ourairports.com/data/" target="_blank" rel="noopener noreferrer">OurAirports <span aria-hidden="true">↗</span></a>.
+      </p>
     </section>
   );
 }
