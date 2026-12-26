@@ -178,13 +178,18 @@ for (const url of staticPages) {
     for (const field of ['card', 'title', 'description', 'image', 'image:alt']) assert.ok(d.querySelector(`meta[name="twitter:${field}"]`)?.content, `twitter:${field}: ${url}`);
     assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
     const explore = d.querySelector('main aside[aria-label] nav');
-    assert.ok(explore, url);
-    assert.equal(explore.querySelector('h2').textContent, url.startsWith('/ukraine') ? 'Куди далі?' : url.startsWith('/poland') ? 'Dokąd dalej?' : 'Where to next?');
     const destinations = Object.keys(firstPageCards).map(section => '/' + section);
     assert.equal(Boolean(d.getElementById('section-highlights')), destinations.includes(url), url);
     assert.equal(Boolean(d.getElementById('highlight-resources')), destinations.includes(url), url);
-    assert.deepEqual([...explore.querySelectorAll('a')].map(link => link.getAttribute('href')), destinations.filter(href => href !== url));
-    assert.equal(Boolean(explore.parentElement.querySelector('a[href="/travel-resources"]')), url !== '/travel-resources');
+    if (url === '/travel-resources') {
+      assert.equal(d.querySelector('main aside'), null);
+      assert.ok(!d.querySelector('main').textContent.includes('Where to next?'));
+    } else {
+      assert.ok(explore, url);
+      assert.equal(explore.querySelector('h2').textContent, url.startsWith('/ukraine') ? 'Куди далі?' : url.startsWith('/poland') ? 'Dokąd dalej?' : 'Where to next?');
+      assert.deepEqual([...explore.querySelectorAll('a')].map(link => link.getAttribute('href')), destinations.filter(href => href !== url));
+      assert.ok(explore.parentElement.querySelector('a[href="/travel-resources"]'));
+    }
     assert.equal(d.querySelector('meta[property="og:locale"]').content, url.startsWith('/ukraine') ? 'uk_UA' : url.startsWith('/poland') ? 'pl_PL' : 'en_US');
     if (url === '/daily-journal-of-your-price-booking-service-history') assert.ok(d.querySelector('#game-zone iframe'));
     if (!url.startsWith('/wandered-posts')) assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com' + url);

@@ -44,7 +44,7 @@
     font-weight: 600;
     &:hover { background: #355c49; }
   }
-  @media (max-width: 766px), (min-width: 901px) and (max-width: 1040px) {
+  @media (max-width: 766px) {
     grid-template-columns: minmax(0, 1fr);
   }
   @media (max-width: 380px) { padding: 12px; }

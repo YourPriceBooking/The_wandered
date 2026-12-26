@@ -29,6 +29,8 @@ const copy = {
 export default function ExploreLayout({ path, lead, sectionHighlights, children }: {
   path: string; lead?: ReactNode; sectionHighlights?: ReactNode; children?: ReactNode;
 }) {
+  if (path === '/travel-resources') return <div className={s.layout}>{lead}{children}</div>;
+
   const labels = copy[documentLanguage(path)];
   const navigation = getHeaderCopy(path.split('/')[1]);
   return (
@@ -49,16 +51,14 @@ export default function ExploreLayout({ path, lead, sectionHighlights, children 
               })}
             </ul>
           </nav>
-          {path !== '/travel-resources' && (
-            <div>
-              <div className={s.resourceBlock}>
-                <h2 className={s.sidebarTitle}>{labels.resources}</h2>
-                <p>{labels.description}</p>
-                <Link href="/travel-resources">{labels.link} →</Link>
-              </div>
-              {sectionHighlights}
+          <div>
+            <div className={s.resourceBlock}>
+              <h2 className={s.sidebarTitle}>{labels.resources}</h2>
+              <p>{labels.description}</p>
+              <Link href="/travel-resources">{labels.link} →</Link>
             </div>
-          )}
+            {sectionHighlights}
+          </div>
         </aside>
       </div>
     </div>
