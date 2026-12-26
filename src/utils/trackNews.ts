@@ -1,0 +1,22 @@
+import { sendGAEvent } from '@next/third-parties/google';
+import type { NewsFilter, NewsLink, TravelStory } from '@/utils/travelNews';
+
+export function trackNews(event: 'news_view' | 'news_filter' | 'news_show_more', category: NewsFilter) {
+  sendGAEvent('event', event, { tool: 'news', news_category: category });
+}
+
+// Keep keyboard, modified and middle clicks native. Only editorial values go into events.
+export function newsLink(story: TravelStory, kind: NewsLink['kind'], href: string) {
+  function follow(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
+    const fields = { tool: 'news', news_id: story.id, news_category: story.category };
+    if (kind === 'source') {
+      sendGAEvent('event', 'news_source_click', { ...fields, provider: new URL(href).hostname });
+    } else if (kind === 'guide') {
+      sendGAEvent('event', 'tool_to_guide', { ...fields, action: 'news_card', guide_path: href });
+    } else {
+      sendGAEvent('event', 'news_tool_click', { ...fields, action: kind });
+    }
+  }
+  return { onClick: follow, onAuxClick: follow };
+}

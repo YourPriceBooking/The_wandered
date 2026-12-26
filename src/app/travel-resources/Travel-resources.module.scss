@@ -77,10 +77,6 @@
   min-width: 0;
 }
 
-.tool {
-  min-width: 0;
-}
-
 .title {
   margin-bottom: 0.75rem;
   color: #243f33;
@@ -107,21 +103,6 @@
 
   @media (max-width: 677px) {
     height: 320px;
-  }
-}
-
-.source {
-  display: inline-block;
-  margin-top: 0.75rem;
-  padding: 0.5rem 0;
-  color: #093491;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-
-  &:focus-visible {
-    outline: 2px solid #093491;
-    outline-offset: 4px;
-    border-radius: 2px;
   }
 }
 

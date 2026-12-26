@@ -487,6 +487,63 @@ test('travel metadata and breadcrumbs share a single canonical page across tool 
   }
 });
 
+test('the news feed and its citations share server-rendered content, including the native disclosure', async () => {
+  const load = require('./helpers/load-ts.cjs');
+  const { travelNews } = load('src/defaultData/travelNews.ts');
+  const { currentNews } = load('src/utils/travelNews.ts');
+  const stories = currentNews(travelNews);
+  const { dom } = await page('/travel-resources');
+  try {
+    const d = dom.window.document;
+    const feed = d.getElementById('travel-news-trends');
+    const cards = [...feed.querySelectorAll('article')];
+    const canonical = 'https://www.thewandered.com/travel-resources';
+    const web = [...d.querySelectorAll('script[type="application/ld+json"]')]
+      .map(node => JSON.parse(node.textContent)).find(node => node['@type'] === 'WebPage');
+    assert.doesNotMatch(d.documentElement.outerHTML, /rss\.bloople\.net|news\.google\.com/);
+    assert.equal(feed.querySelector('iframe'), null);
+    assert.equal(cards.length, stories.length);
+    if (!stories.length) {
+      assert.match(feed.textContent, /No current updates/);
+      assert.equal(web.hasPart, undefined);
+      return;
+    }
+    assert.equal(web.hasPart['@id'], canonical + '#' + feed.id);
+    assert.equal(web.hasPart.name, feed.querySelector('h2').textContent);
+    assert.equal(web.hasPart.hasPart.length, cards.length);
+    assert.deepEqual([...feed.querySelectorAll('button[aria-pressed]')].map(node => node.textContent),
+      ['All News', 'Flights', 'Travel Alerts', 'Destinations', 'National Parks', 'Travel Deals']);
+    assert.equal(feed.querySelector('button[aria-pressed="true"]').textContent, 'All News');
+    const details = feed.querySelector('details');
+    if (stories.length > 6) {
+      assert.equal(details.open, false);
+      assert.match(details.querySelector('summary').textContent, /Show more news/);
+    } else assert.equal(details, null);
+    cards.forEach((card, i) => {
+      const story = stories[i];
+      const item = web.hasPart.hasPart[i];
+      assert.equal(Boolean(card.closest('details')), i >= 6);
+      assert.equal(card.id, 'news-' + story.id);
+      assert.equal(item['@id'], canonical + '#' + card.id);
+      assert.equal(item.name, card.querySelector('h3').textContent);
+      assert.equal(item.text, card.querySelector('p').textContent);
+      assert.equal(item.citation.url, story.source.href);
+      assert.equal(card.querySelector('time').dateTime, story.source.date);
+      const img = card.querySelector('img');
+      assert.equal(img.getAttribute('loading'), 'lazy');
+      assert.equal(img.alt, story.photo.alt);
+      assert.equal(new URL(item.image).pathname, img.getAttribute('src'));
+      const links = [...card.querySelectorAll('a')];
+      assert.deepEqual(links.map(a => a.getAttribute('href')),
+        [...story.links.map(link => link.href), story.source.href, story.photo.href]);
+      for (const link of links.filter(a => /^(https:\/\/|\/travel-resources)/.test(a.getAttribute('href')))) {
+        assert.equal(link.target, '_blank');
+        assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'));
+      }
+    });
+  } finally { dom.window.close(); }
+});
+
 test('travel resources open New York City with a worldwide search and an embedded Windy map', async () => {
   const { response, dom } = await page('/travel-resources');
   const d = dom.window.document;
@@ -494,7 +551,6 @@ test('travel resources open New York City with a worldwide search and an embedde
   assert.equal(d.querySelectorAll('h1').length, 1);
   const expected = [
     ['live-flights-map', 'https://globe.adsbexchange.com/', 'https://globe.adsbexchange.com/'],
-    ['travel-news-trends', 'https://rss.bloople.net/?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dtravel%26hl%3Den-US%26gl%3DUS%26ceid%3DUS%3Aen&showtitle=false&type=html', 'https://news.google.com/search?q=travel&hl=en-US&gl=US&ceid=US%3Aen'],
   ];
   const weather = d.getElementById('global-weather');
   assert.ok(weather);
@@ -889,8 +945,10 @@ test('production city lookup distinguishes locations without contacting the fore
 test('retired travel tool URLs redirect permanently to their matching dashboard sections', async () => {
   const dashboard = await page('/travel-resources');
   try {
-    for (const tool of ['live-flights-map', 'travel-news-trends', 'global-weather', 'explore-world-map']) {
-      const control = ['global-weather', 'explore-world-map'].includes(tool) ? '[role=combobox]' : 'iframe';
+    for (const [tool, control] of [
+      ['live-flights-map', 'iframe'], ['travel-news-trends', '#travel-news-trends-title'],
+      ['global-weather', '[role=combobox]'], ['explore-world-map', '[role=combobox]'],
+    ]) {
       assert.ok(dashboard.dom.window.document.getElementById(tool)?.querySelector(control));
       for (const query of ['', '?utm_source=legacy']) {
         const response = await fetch(`${base}/travel-resources/${tool}${query}`, { redirect: 'manual' });
