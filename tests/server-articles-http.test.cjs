@@ -512,6 +512,46 @@ test('flight checks work in the initial HTML, independently of the aircraft map'
   } finally { dom.window.close(); }
 });
 
+test('worldwide airport directory has searchable codes and routes to airport-specific links', async () => {
+  const { airportIndex, searchAirports, flightLinks } = require('./helpers/load-ts.cjs')('src/utils/airports.ts');
+  const response = await fetch(base + '/data/airports-v1.json');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /json/);
+  const airports = airportIndex(await response.json());
+  assert.ok(airports.length > 3900);
+  assert.equal(new Set(airports.map(a => a.code)).size, airports.length);
+  assert.ok(new Set(airports.map(a => a.country)).size >= 230);
+  const hosts = new Set(['www.flightstats.com', 'www.fids.live', 'airportinfo.live', 'www.flightview.com', 'ourairports.com']);
+  for (const item of airports) {
+    const { delay, boards } = flightLinks(item);
+    assert.ok(boards.length >= 1);
+    if (item.backup) assert.equal(boards.at(-1).url, 'https://www.flightview.com/airport/' + item.code);
+    for (const board of boards) {
+      const url = new URL(board.url);
+      assert.equal(url.protocol, 'https:');
+      assert.ok(hosts.has(url.hostname));
+      assert.ok(url.pathname.toUpperCase().split('/').includes(item.board === 'our' ? item.slug : item.code));
+    }
+    if (item.faa) {
+      assert.equal(item.country, 'United States');
+      assert.equal(delay.url, 'https://www.fly.faa.gov/fly/flyfaa/flyfaaindex?ARPT=' + item.code + '&p=1');
+    } else if (item.board === 'stats') {
+      assert.equal(delay.url, 'https://www.flightstats.com/v2/airport-conditions/' + item.code);
+    } else assert.equal(delay, null);
+  }
+  assert.ok(airports.filter(a => a.faa).length > 250);
+  const find = text => searchAirports(airports, text);
+  for (const [query, code] of [['phl', 'PHL'], ['EGLL', 'LHR'], ['montreal', 'YUL'], ['Warszawa', 'WAW'],
+    ['Rzeszow', 'RZE'], ['Singapore', 'SIN'], ['東京', 'HND'], ['sao paulo', 'GRU'], ['Paris France', 'CDG']]) {
+    assert.ok(find(query).slice(0, 5).some(item => item.code === code), query);
+  }
+  for (const code of ['JFK', 'LGA', 'EWR']) assert.ok(find('new york').some(a => a.code === code));
+  assert.equal(flightLinks(find('PHL')[0]).delay.label, 'Check FAA');
+  assert.equal(flightLinks(find('LHR')[0]).delay.label, 'Check delays');
+  assert.equal(find('nonexistentairport12345').length, 0);
+  assert.ok(!airports.some(a => a.code === 'XXX' || a.code === 'PFN'));
+});
+
 test('the first forecast and map honor guide links, with New York as the fallback', async () => {
   for (const [stop, label, name, lat] of [
     ['big-meadows', 'Shenandoah', 'Big Meadows', '38.5177'],

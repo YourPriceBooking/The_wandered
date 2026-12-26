@@ -26,14 +26,15 @@
   color: #243f33;
   h3 { font-size: 16px; margin-bottom: 10px; }
   form { display: flex; flex-wrap: wrap; gap: 8px; }
-  button, select {
+  button, select, input {
     min-height: 44px;
     border: 1px solid #c4cfc5;
     border-radius: 8px;
-    cursor: pointer;
     font: inherit;
     font-size: 15px;
   }
+  button, select { cursor: pointer; }
+  input { width: 100%; padding: 0 12px; font-size: 16px; }
   select { flex: 1 1 236px; min-width: 0; padding: 0 8px; color: #202622; background: white; }
   button {
     flex: 1 0 auto;
@@ -62,6 +63,8 @@
   gap: 6px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   @media (max-width: 415px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.airlines, .actions {
   a {
     display: flex;
     gap: 4px;
@@ -78,3 +81,45 @@
   }
 }
 .credit { font-size: 13px; line-height: 1.5; color: #49594f; margin-top: 8px; }
+
+.lookup { position: relative; }
+.dropdown {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 5px);
+  border: 1px solid #bfcdbf;
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 9px 24px #152c2029;
+  overflow: hidden;
+  p, li { padding: 12px; font-size: 15px; line-height: 1.35; }
+  ul { max-height: min(330px, 42vh); overflow-y: auto; overscroll-behavior: contain; }
+  li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 8px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    &:hover, &[aria-selected=true] { background: #eaf0e5; }
+  }
+  small { display: block; color: #506457; font-size: 13px; margin-top: 3px; }
+}
+.selection {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  margin: 10px 0 0;
+  small { color: #465c4f; font-size: 13px; }
+}
+.notice { margin-bottom: 12px; }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 6px;
+  a { flex: 1 0 auto; padding: 0 10px; }
+  a:first-child { background: #243f33; color: #fff; border-color: #243f33; }
+  a:first-child:hover { background: #355c49; }
+}
