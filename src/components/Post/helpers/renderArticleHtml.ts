@@ -1,4 +1,5 @@
 import { addArticleFlights } from '@/components/Post/helpers/articleFlights';
+import { addArticleMapLinks } from '@/components/Post/helpers/articleMap';
 import { addArticleForecast } from '@/components/Post/helpers/articleWeather';
 import { prepareArticleTables } from '@/components/Post/helpers/articleTables';
 import { JSDOM } from 'jsdom';
@@ -22,6 +23,7 @@ export function renderArticleHtml(markup: string, imageUrls: ImageUrlInput[], la
     if (language === 'en') {
       addArticleForecast(document, articleUrl);
       addArticleFlights(document, articleUrl);
+      addArticleMapLinks(document, articleUrl);
     }
     document.querySelectorAll('[style]').forEach((element) => element.removeAttribute('style'));
     const headings = Array.from(document.querySelectorAll('h2,h3,h4,h5,h6'));

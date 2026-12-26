@@ -1,4 +1,5 @@
 import { getTravelForecast } from '@/services/travelForecast';
+import { mapGuides } from '@/utils/mapGuides';
 import { stops } from '@/utils/weather';
 import { findCity, searchCities } from '@/utils/weatherCities';
 
@@ -20,7 +21,8 @@ export async function GET(request: Request) {
       if (!query || query.length > 96) return json(null, 400);
       return json(await searchCities(query));
     }
-    const place = stops.find(stop => stop.id === id) ?? (/^[1-9]\d{0,11}$/.test(id) ? await findCity(id) : null);
+    const place = stops.find(stop => stop.id === id) ?? mapGuides.find(item => item.place.id === id)?.place ??
+      (/^[1-9]\d{0,11}$/.test(id) ? await findCity(id) : null);
     if (!place) return json(null, 404);
     const forecast = await getTravelForecast(place);
     if (Date.parse(forecast.updated) < Date.now() - 12 * 3600000) return json(null, 503);

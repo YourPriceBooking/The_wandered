@@ -189,6 +189,7 @@ for (const [path, stop, marker, label] of [
         if (id === '@next/third-parties/google') return { sendGAEvent: (type, name, params) => calls.push([type, name, { ...params }]) };
         if (id === '@/utils/weatherGuides') return load('src/utils/weatherGuides.ts');
         if (id === '@/utils/flightGuides') return load('src/utils/flightGuides.ts');
+        if (id === '@/utils/mapGuides') return load('src/utils/mapGuides.ts');
         return require(id);
       },
     });
@@ -260,6 +261,7 @@ test('only matching article and airport pairs produce a flight guide click', () 
       if (id === '@next/third-parties/google') return { sendGAEvent: (type, name, fields) => calls.push([type, name, { ...fields }]) };
       if (id === '@/utils/weatherGuides') return load('src/utils/weatherGuides.ts');
       if (id === '@/utils/flightGuides') return load('src/utils/flightGuides.ts');
+      if (id === '@/utils/mapGuides') return load('src/utils/mapGuides.ts');
       throw new Error(id);
     },
   });

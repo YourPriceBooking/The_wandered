@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import type { Airport } from '@/utils/airports';
 import type { Place } from '@/utils/weatherCities';
+import { mapGuides, type MapGuide } from '@/utils/mapGuides';
 import { routePoints } from '@/utils/tripMap';
 import s from './TripCanvas.module.scss';
 
@@ -33,13 +34,122 @@ function pin(layers: L.LayerGroup, point: L.LatLngTuple, label: string, name: st
   marker.addTo(layers);
 }
 
-export default function TripCanvas({ from, to, airports }: { from: Place; to?: Place; airports: Airport[] }) {
+type GuideActions = {
+  onGuideOpen: (guide: MapGuide) => void;
+  onGuideRead: (guide: MapGuide) => void;
+};
+
+function guideCard(guide: MapGuide, onRead: () => void) {
+  const card = document.createElement('div');
+  card.className = s.story;
+  const image = document.createElement('img');
+  image.alt = '';
+  image.src = guide.image;
+  image.onerror = () => { image.hidden = true; };
+  card.append(image);
+  if (guide.credit) {
+    const credit = document.createElement('small');
+    const source = (url: string, name: string) => {
+      const a = document.createElement('a');
+      a.href = url;
+      a.textContent = name;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      return a;
+    };
+    credit.append('Photo by ', source(guide.credit.source, guide.credit.name));
+    if (guide.credit.license) credit.append(', ', source(guide.credit.license, 'CC BY-SA 4.0'), ', resized.');
+    card.append(credit);
+  }
+  const title = document.createElement('strong');
+  title.textContent = guide.title;
+  const read = document.createElement('a');
+  read.href = guide.article;
+  read.textContent = 'Read guide →';
+  read.addEventListener('click', onRead);
+  read.addEventListener('auxclick', event => { if (event.button === 1) onRead(); });
+  card.append(title, read);
+  return card;
+}
+
+// Use the nearest copy of each place. Group close markers in screen space
+// so the northeastern US and Canada remain selectable at a world scale.
+function visibleGroups(view: L.Map, occupied: L.Point[], origin?: string) {
+  const center = view.getCenter().lng;
+  const bounds = view.getBounds();
+  const groups: { guide: MapGuide; point: L.LatLng; pixel: L.Point }[][] = [];
+  for (const guide of mapGuides) {
+    const { lat, lon } = guide.place;
+    const point = L.latLng(lat, lon + 360 * Math.round((center - lon) / 360));
+    if (!bounds.contains(point)) continue;
+    const pixel = view.latLngToContainerPoint(point);
+    // A suburb search can place a story directly over the city or airport.
+    if (guide.place.id !== origin && occupied.some(p => p.distanceTo(pixel) < 52)) continue;
+    const group = groups.find(items => items.some(item => item.pixel.distanceTo(pixel) < 52));
+    const entry = { guide, point, pixel };
+    if (group) group.push(entry);
+    else groups.push([entry]);
+  }
+  return groups;
+}
+
+function guideMarker(view: L.Map, group: ReturnType<typeof visibleGroups>[number], origin: string | undefined,
+  actions: () => GuideActions) {
+  const { guide } = group[0];
+  const cluster = group.length > 1;
+  const bounds = L.latLngBounds(group.map(item => item.point));
+  const name = cluster ? 'Zoom to ' + group.length + ' guides: ' + group.map(item => item.guide.label).join(', ')
+    : 'Open guide for ' + guide.label;
+  const badge = document.createElement('span');
+  badge.textContent = cluster ? String(group.length) : origin === guide.place.id ? 'A' : '';
+  const icon = L.divIcon({
+    html: badge, className: cluster ? s.cluster : s.guide,
+    iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -17],
+  });
+  const marker = L.marker(bounds.getCenter(), { icon, title: name, zIndexOffset: 250 });
+  marker.on('add', () => {
+    const element = marker.getElement()!;
+    element.setAttribute('aria-label', name);
+    element.onkeydown = event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      L.DomEvent.stop(event);
+      element.click();
+    };
+  });
+  if (cluster) {
+    marker.on('click', () => view.fitBounds(bounds, {
+      paddingTopLeft: [80, 86], paddingBottomRight: [42, 52], maxZoom: 12, animate: false,
+    }));
+  } else {
+    marker.bindPopup(() => guideCard(guide, () => actions().onGuideRead(guide)), {
+      className: s.storyPopup, maxWidth: Math.min(225, view.getSize().x - 96),
+      autoPanPaddingTopLeft: [62, 62], autoPanPaddingBottomRight: [8, 36],
+    });
+    // Leaflet opens/toggles the popup before this listener. Programmatic
+    // opens, closing clicks and reflows must not count as reader selections.
+    marker.on('click', () => { if (marker.isPopupOpen()) actions().onGuideOpen(guide); });
+  }
+  return marker.addTo(view);
+}
+
+type Props = GuideActions & {
+  from: Place;
+  to?: Place;
+  airports: Airport[];
+  overview: boolean;
+  selectedGuide?: MapGuide;
+};
+
+export default function TripCanvas({ from, to, airports, overview, selectedGuide, onGuideOpen, onGuideRead }: Props) {
+  const callbacks = useRef({ onGuideOpen, onGuideRead });
+  useEffect(() => { callbacks.current = { onGuideOpen, onGuideRead }; }, [onGuideOpen, onGuideRead]);
+  const nearby = overview || selectedGuide || to ? undefined : airports;
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const map = useRef<L.Map>();
   const tiles = useRef<L.TileLayer>();
-  const reset = useRef<() => void>();
+  const reset = useRef<(resizing?: boolean) => void>();
   const [expanded, setExpanded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -56,7 +166,7 @@ export default function TripCanvas({ from, to, airports }: { from: Place; to?: P
     map.current = view;
     const resize = new ResizeObserver(() => {
       view.invalidateSize({ animate: false });
-      reset.current?.();
+      reset.current?.(true);
     });
     resize.observe(canvas.current!);
     return () => { resize.disconnect(); view.remove(); };
@@ -65,29 +175,72 @@ export default function TripCanvas({ from, to, airports }: { from: Place; to?: P
   useEffect(() => {
     const view = map.current!;
     const layers = L.layerGroup().addTo(view);
-    const points: L.LatLngTuple[] = to ? routePoints(from, to) : [[from.lat, from.lon]];
-    pin(layers, points[0], 'A', from.name);
-    if (to) {
+    const points: L.LatLngTuple[] = [];
+    const guides = new Map<string, L.Marker>();
+    const origin = overview ? undefined : selectedGuide?.place.id ?? from.id;
+    if (overview) {
+      for (const { place } of mapGuides) points.push([place.lat, place.lon]);
+    } else if (selectedGuide) {
+      points.push([selectedGuide.place.lat, selectedGuide.place.lon]);
+    } else if (to) {
+      points.push(...routePoints(from, to));
+      pin(layers, points[0], 'A', from.name);
       L.polyline(points, { interactive: false, color: 'white', weight: 6, opacity: 0.9 }).addTo(layers);
       L.polyline(points, { interactive: false, color: '#243f33', weight: 3, dashArray: '8 6' }).addTo(layers);
       pin(layers, points[points.length - 1], 'B', to.name);
     } else {
-      for (const airport of airports) {
+      points.push([from.lat, from.lon]);
+      if (!mapGuides.some(g => g.place.id === from.id)) pin(layers, points[0], 'A', from.name);
+      for (const airport of nearby ?? []) {
         const lon = airport.lon + 360 * Math.round((from.lon - airport.lon) / 360);
         const point: L.LatLngTuple = [airport.lat, lon];
         points.push(point);
         pin(layers, point, airport.code, airport.name, true);
       }
     }
-    reset.current = () => {
+
+    // Retain existing markers during popup auto-pan and keyboard navigation.
+    function showGuides() {
+      if (to && !overview) return;
+      const stale = new Set(guides.keys());
+      const occupied = overview ? [] : points.map(point => view.latLngToContainerPoint(point));
+      for (const group of visibleGroups(view, occupied, origin)) {
+        const key = group.map(g => g.guide.id + '@' + g.point.lng).join(',');
+        stale.delete(key);
+        if (!guides.has(key)) guides.set(key, guideMarker(view, group, origin, () => callbacks.current));
+      }
+      stale.forEach(key => {
+        guides.get(key)?.remove();
+        guides.delete(key);
+      });
+    }
+
+    view.on('moveend', showGuides);
+    reset.current = resizing => {
+      const open = resizing && Array.from(guides.values()).find(marker => marker.isPopupOpen());
+      if (open) {
+        const popup = open.getPopup()!;
+        popup.options.maxWidth = Math.min(225, view.getSize().x - 96);
+        popup.update();
+        return;
+      }
       view.closePopup();
       view.fitBounds(L.latLngBounds(points), {
-        paddingTopLeft: [48, 74], paddingBottomRight: [48, 46], maxZoom: 12, animate: false,
+        paddingTopLeft: overview ? [84, 96] : selectedGuide ? [64, 242] : [48, 74],
+        paddingBottomRight: [48, 46], maxZoom: 12, animate: false,
       });
+      showGuides();
+      if (selectedGuide && !overview) {
+        guides.get(selectedGuide.id + '@' + selectedGuide.place.lon)?.openPopup();
+      }
     };
     reset.current();
-    return () => { view.removeLayer(layers); };
-  }, [from, to, airports]);
+    return () => {
+      view.off('moveend', showGuides);
+      guides.forEach(marker => marker.remove());
+      view.removeLayer(layers);
+    };
+  }, [from, to, nearby, overview, selectedGuide]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -148,7 +301,7 @@ export default function TripCanvas({ from, to, airports }: { from: Place; to?: P
             </svg>
           </button>
         </div>
-        <div className={s.map} ref={canvas} aria-label={to ? from.name + ' to ' + to.name : from.name} />
+        <div className={s.map} ref={canvas} aria-label={overview ? 'Travel guide locations' : to ? from.name + ' to ' + to.name : from.name} />
         {failed && <div className={s.notice} role="status">Some map tiles could not load.
           <button type="button" onClick={() => tiles.current?.redraw()}>Retry</button>
         </div>}
