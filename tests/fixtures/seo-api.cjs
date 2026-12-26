@@ -13,7 +13,13 @@ function article(country, index) {
 const nycOld = 'https://www.thewandered.com/usa/public-transport-in-new-york-city-a-2023-travelq-guide';
 const nycNew = 'https://www.thewandered.com/usa/public-transport-in-new-york-city-2027';
 const nycRecord = { ...article('usa', 7), _id: '6b01affee75e067d28578ed4', articleUrl: nycOld,
+  markup: '<p>Archive body</p><h2>Commuter rail and JFK Airport</h2><p><a href="https://www.jfkairport.com/alerts-advisories/terminal-6-opening">Terminal 6</a>. Confirm your terminal before leaving.</p>',
   title: 'Public Transport in New York City for 2027', heading: 'Public Transport in New York City: A 2023 TravelQ Guide' };
+const montrealRecord = { ...article('canada', 1),
+  articleUrl: 'https://www.thewandered.com/canada/48-hours-in-montreal-without-a-car',
+  heading: '48 Hours in Montréal Without a Car',
+  markup: '<p>The <a href="https://www.stm.info/en/fares-pricing/747-yul-airport-centre-ville">747 airport bus</a> connects YUL to the city. Check the <a href="https://www.stm.info/en/fares-pricing/747-yul-airport-centre-ville">747 fare</a>.</p>' +
+    '<p>Visit the <a href="https://montreal.ca/en/places/kondiaronk-lookout">Kondiaronk lookout</a>.</p>' };
 function payload(url) {
   if (url.pathname.endsWith('/author/get-all-authors')) {
     return { result: process.env.SEO_FIXTURE_AUTHOR_DIRECTORY === '1' ? [
@@ -62,6 +68,7 @@ global.fetch = (input, options) => {
   }
   if (url.origin === 'https://www.thewandered.com' && url.pathname === '/blog/api/post/get-by-url') {
     const articleUrl = new URL(url.searchParams.get('articleUrl'));
+    if (articleUrl.href === montrealRecord.articleUrl) return Promise.resolve(Response.json({ result: montrealRecord }));
     if (articleUrl.href === nycOld) {
       if (process.env.ARTICLE_FIXTURE_LOG) fs.appendFileSync(process.env.ARTICLE_FIXTURE_LOG, nycOld + '\n');
       return Promise.resolve(Response.json({ result: nycRecord }));

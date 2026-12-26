@@ -2,6 +2,12 @@
 
 The airport picker lives at `/travel-resources#live-flights-map`. It loads `/data/airports-v1.json` on first use and searches in the browser. No airport queries go to third parties. A selection sends the airport coordinates to the existing ADS-B Exchange map. Opening a report or board takes a separate click and opens a new tab. The original 43-airport FAA form remains usable without JavaScript or if the directory fails to load.
 
+## Guide links
+
+The New York transit guide links to `/travel-resources?airport=JFK#live-flights-map`. The Montréal weekend guide links to `/travel-resources?airport=YUL#live-flights-map` independently of its Mount Royal forecast. These are standard article links in the initial HTML. Existing editorial links take precedence. If the source paragraph is removed or ambiguous, check the placement in `articleFlights.ts` before updating the guide.
+
+A single known three-letter airport code, in either case, opens the matching reports and map on the server. The full directory is only fetched in the browser when using the picker. Repeated, malformed or unknown codes keep the default global map and FAA fallback. Changing the selection is local to the page. The canonical stays `/travel-resources`. See [flights analytics](TRAVEL_AIRLINES.md#flights-analytics) for how manual and automatic selections differ.
+
 ## Coverage and checks on 2026-12-26
 
 The [OurAirports directory](https://ourairports.com/data/) is public domain. The [scheduled service flag](https://ourairports.com/help/data-dictionary.html) is a proxy for regular service. It cannot guarantee passenger flights on a particular day. We keep small, medium and large airports with this flag and a three-letter IATA code. This leaves 4,009 entries in 233 countries and territories after excluding 129 entries without an IATA code and the fictional XXX entry. The directory can include seasonal or cargo services.

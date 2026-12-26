@@ -71,7 +71,13 @@ export function searchAirlines(index: Airline[], text: string) {
   const q = normalize(text);
   if (!q) return index;
   const flight = fullNumber(text);
-  if (flight) return index.filter(a => a.iata === flight[1] || a.icao === flight[1]);
+  if (flight) {
+    const carriers = index.filter(a => a.iata === flight[1] || a.icao === flight[1]);
+    if (carriers.length) return carriers;
+    // Fly91 and Jet2 look like flight numbers. Check name prefixes before offering an unlisted flight.
+    const prefix = q.replace(/ /g, '');
+    return index.filter(a => a.title.replace(/ /g, '').startsWith(prefix));
+  }
   const code = q.toUpperCase();
   const terms = q.split(' ').map(t => ' ' + t);
   const matches: Airline[][] = [[], [], [], []];

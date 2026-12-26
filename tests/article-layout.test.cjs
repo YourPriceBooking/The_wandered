@@ -97,7 +97,7 @@ test('image viewer opens original image, closes with Escape/backdrop and restore
   Object.defineProperty(global,'navigator',{configurable:true,value:dom.window.navigator});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');this.querySelector('button')?.focus();};
   dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
-  const Viewer=component('src/components/Post/ArticleImageViewer.tsx',{'@/defaultData/editorialCopy':{editorialCopy:copy},'@/utils/trackWeatherLink':{trackWeatherLink:()=>{}}}, {document,window:dom.window,Element:dom.window.Element});
+  const Viewer=component('src/components/Post/ArticleImageViewer.tsx',{'@/defaultData/editorialCopy':{editorialCopy:copy},'@/utils/trackTravelLink':{trackTravelLink:()=>{}}}, {document,window:dom.window,Element:dom.window.Element});
   const {createRoot}=require('react-dom/client'); const root=createRoot(document.querySelector('#root'));
   try {
     React.act(()=>root.render(React.createElement(Viewer,{language:'pl'},React.createElement('figure',null,React.createElement('button',{'data-article-image':'/original.jpg',id:'open'},React.createElement('img',{alt:'Full photo'})),React.createElement('figcaption',null,'Credit')))));
@@ -183,17 +183,18 @@ for (const [path, stop, marker, label] of [
     const { window } = dom;
     const link = window.document.querySelector('a');
     const calls = [];
-    const { trackWeatherLink } = load('src/utils/trackWeatherLink.ts', {
+    const { trackTravelLink } = load('src/utils/trackTravelLink.ts', {
       window, Element: window.Element,
       require: id => {
         if (id === '@next/third-parties/google') return { sendGAEvent: (type, name, params) => calls.push([type, name, { ...params }]) };
         if (id === '@/utils/weatherGuides') return load('src/utils/weatherGuides.ts');
+        if (id === '@/utils/flightGuides') return load('src/utils/flightGuides.ts');
         return require(id);
       },
     });
     function click(href, button = 0, defaultPrevented = false) {
       link.href = href;
-      trackWeatherLink({ target: link.firstChild, type: button ? 'auxclick' : 'click', button, defaultPrevented });
+      trackTravelLink({ target: link.firstChild, type: button ? 'auxclick' : 'click', button, defaultPrevented });
     }
     click('/travel-resources#global-weather');
     click('https://example.org' + forecast);
@@ -213,3 +214,100 @@ for (const [path, stop, marker, label] of [
     dom.window.close();
   });
 }
+
+for (const [path, airport, marker] of [
+  ['/usa/public-transport-in-new-york-city-2027', 'JFK', 'https://www.jfkairport.com/alerts-advisories/terminal-6-opening'],
+  ['/canada/48-hours-in-montreal-without-a-car', 'YUL', 'https://www.stm.info/en/fares-pricing/747-yul-airport-centre-ville'],
+]) {
+  test('server-rendered airport link belongs to one unambiguous article paragraph: ' + airport, () => {
+    const article = origin + path;
+    const target = '/travel-resources?airport=' + airport + '#live-flights-map';
+    const anchor = '<a href="' + marker + '">Airport transfer</a>';
+    const paragraph = '<p>' + anchor + (airport === 'YUL' ? ' and ' + anchor : '') + '.</p>';
+    const next = '<p>Next paragraph</p>';
+    const renderGuide = html => render(html, [], 'en', article);
+    const html = renderGuide(paragraph + next);
+    const dom = new JSDOM(html, { url: article });
+    const d = dom.window.document;
+    const link = d.querySelector('p:nth-child(2) > a');
+    assert.equal(link.getAttribute('href'), target);
+    assert.ok(link.textContent.includes(airport));
+    assert.equal(link.target, '');
+    assert.equal(d.querySelectorAll('a[href*="live-flights-map"]').length, 1);
+    assert.equal(d.body.firstElementChild.outerHTML, paragraph);
+    assert.equal(d.body.lastElementChild.outerHTML, next);
+    dom.window.close();
+
+    assert.equal(renderGuide(html), html);
+    const existing = paragraph + '<p><a href="' + origin + target + '">Editorial link</a></p>';
+    assert.equal(renderGuide(existing), existing);
+    for (const input of [next, paragraph + paragraph, '<div>' + paragraph + '</div>']) {
+      assert.equal(renderGuide(input), input);
+    }
+    assert.equal(render(paragraph, [], 'en', origin + '/usa/other'), paragraph);
+    assert.equal(render(paragraph, [], 'uk', article), paragraph);
+  });
+}
+
+test('only matching article and airport pairs produce a flight guide click', () => {
+  const dom = new JSDOM('<a><span>Check flights</span></a>', { url: origin });
+  const { window } = dom;
+  const link = window.document.querySelector('a');
+  const calls = [];
+  const { trackTravelLink } = load('src/utils/trackTravelLink.ts', {
+    window, Element: window.Element,
+    require(id) {
+      if (id === '@next/third-parties/google') return { sendGAEvent: (type, name, fields) => calls.push([type, name, { ...fields }]) };
+      if (id === '@/utils/weatherGuides') return load('src/utils/weatherGuides.ts');
+      if (id === '@/utils/flightGuides') return load('src/utils/flightGuides.ts');
+      throw new Error(id);
+    },
+  });
+  for (const [path, code] of [
+    ['/usa/public-transport-in-new-york-city-2027', 'JFK'],
+    ['/canada/48-hours-in-montreal-without-a-car', 'YUL'],
+  ]) {
+    const href = '/travel-resources?airport=' + code + '#live-flights-map';
+    const click = (url, button = 0, defaultPrevented = false) => {
+      link.href = url;
+      trackTravelLink({ target: link.firstChild, type: button ? 'auxclick' : 'click', button, defaultPrevented });
+    };
+    window.history.replaceState({}, '', '/usa/other');
+    click(href);
+    window.history.replaceState({}, '', path + '?extra=private');
+    click('https://example.org' + href);
+    click('/travel-resources#live-flights-map');
+    click(href.replace('airport=', 'extra=private&airport='));
+    click(href.replace(code, code === 'JFK' ? 'YUL' : 'JFK'));
+    click(href, 2);
+    click(href, 0, true);
+    link.setAttribute('download', '');
+    click(href);
+    link.removeAttribute('download');
+    click(href, code === 'YUL' ? 1 : 0);
+    assert.deepEqual(calls.splice(0), [['event', 'article_to_tool', {
+      tool: 'flights', action: 'guide', guide_path: path, airport_code: code, link_url: origin + href,
+    }]]);
+  }
+  dom.window.close();
+});
+
+test('flight link tracking keeps clicks native and omits full outbound URLs', () => {
+  const calls = [];
+  const { flightSource } = load('src/utils/trackFlights.ts', {
+    require(id) {
+      assert.equal(id, '@next/third-parties/google');
+      return { sendGAEvent: (type, name, fields) => calls.push([type, name, { ...fields }]) };
+    },
+  });
+  const { onClick, onAuxClick } = flightSource('departures', { airport_code: 'JFK' });
+  const click = { currentTarget: new URL('https://www.flightstats.com/example?private=1'), button: 0, type: 'click' };
+  onClick({ ...click, defaultPrevented: true });
+  onAuxClick({ ...click, type: 'auxclick', button: 2 });
+  onClick(click);
+  onAuxClick({ ...click, type: 'auxclick', button: 1 });
+  const expected = ['event', 'tool_source_click', {
+    tool: 'flights', action: 'departures', airport_code: 'JFK', provider: 'www.flightstats.com',
+  }];
+  assert.deepEqual(calls, [expected, expected]);
+});

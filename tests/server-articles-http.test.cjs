@@ -552,6 +552,41 @@ test('worldwide airport directory has searchable codes and routes to airport-spe
   assert.ok(!airports.some(a => a.code === 'XXX' || a.code === 'PFN'));
 });
 
+test('airport links render the correct board and map before hydration without changing the canonical', async () => {
+  for (const [query, code, lat, lon] of [
+    ['JFK', 'JFK', '40.63945', '-73.77932'],
+    ['YUL', 'YUL', '45.46784', '-73.74229'],
+    ['lhr', 'LHR', '51.47075', '-0.45991'],
+    ['XXX'], ['JFK&airport=YUL'], ['JFK%2Fdetails'],
+  ]) {
+    const { dom } = await page('/travel-resources?airport=' + query + '&stop=mount-royal');
+    try {
+      const d = dom.window.document;
+      assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com/travel-resources');
+      assert.match(d.querySelector('#global-weather iframe').title, /Kondiaronk/);
+      const section = d.getElementById('live-flights-map');
+      const frame = section.querySelector('iframe');
+      const globe = 'https://globe.adsbexchange.com/';
+      if (!code) {
+        assert.equal(frame.src, globe);
+        assert.ok(section.querySelector('select[name="ARPT"]'));
+        assert.equal(section.querySelector('a[href*="/arrivals/"]'), null);
+        continue;
+      }
+      assert.equal(frame.src, globe + '?lat=' + lat + '&lon=' + lon + '&zoom=11');
+      assert.equal(section.querySelector('a').href, frame.src);
+      assert.equal(section.querySelector('select[name="ARPT"]'), null);
+      for (const direction of ['arrivals', 'departures']) {
+        const url = 'https://www.flightstats.com/v2/flight-tracker/' + direction + '/' + code;
+        assert.equal(section.querySelectorAll('a[href="' + url + '"]').length, 1);
+      }
+      const delay = code === 'JFK' ? 'https://www.fly.faa.gov/fly/flyfaa/flyfaaindex?ARPT=JFK&p=1'
+        : 'https://www.flightstats.com/v2/airport-conditions/' + code;
+      assert.ok(section.querySelector('a[href="' + delay + '"]'));
+    } finally { dom.window.close(); }
+  }
+});
+
 test('airline search supports flight numbers and distinguishes shared airline codes', async () => {
   const { airlineIndex, airlineLinks, searchAirlines, sharedCode, unlistedFlight, routeSearch } =
     require('./helpers/load-ts.cjs')('src/utils/airlines.ts');
@@ -564,6 +599,19 @@ test('airline search supports flight numbers and distinguishes shared airline co
   assert.ok(new Set(index.map(item => item.country)).size >= 170);
 
   const find = text => searchAirlines(index, text);
+  for (const airline of index) {
+    assert.equal(find(airline.name)[0], airline, airline.name);
+    for (const code of [airline.iata, airline.icao].filter(Boolean)) {
+      assert.ok(find(code + '0026').includes(airline), code);
+    }
+  }
+  for (const [brand, code] of [['Fly91', 'IC'], ['fly9', 'IC'], ['Fly 91', 'IC'], ['Fly2', 'F6'], ['Jet2', 'LS']]) {
+    const airline = find(brand)[0];
+    assert.equal(airline?.code, code, brand);
+    assert.equal(airlineLinks(airline, brand).tracker, null, 'Brand digits must not prefill a flight');
+  }
+  assert.equal(find('ZZZ123').length, 0);
+  assert.equal(unlistedFlight('ZZZ123').url, 'https://www.flightradar24.com/data/flights/zzz123');
   for (const [query, code] of [['aa100', 'AA'], ['AAL 100', 'AA'], ['delta', 'DL'], ['jet blue', 'B6'],
     ['lot', 'LO'], ['aeromexico', 'AM'], ['6e-17', '6E'], ['U21234', 'U2'], ['FTR102', 'FTR'],
     ['日本航空', 'JL'], ['wizzair', 'W6'], ['sky up', 'PQ'], ['turk hava', 'TK'], ['AN', 'AN']]) {
@@ -933,6 +981,7 @@ test('NYC guide has only the 2027 public address with one unchanged backend reco
   assert.equal(schema.url, newUrl);
   assert.equal(schema.headline, d.querySelector('h1').textContent);
   assert.equal(d.querySelector('.ql-editor p').textContent, 'Archive body');
+  assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?airport=JFK#live-flights-map"]').length, 1);
   assert.equal(lookups(), previous + 1);
   dom.window.close();
   for (const path of ['/usa', '/wandered-posts?search=nyc-transport-fixture', '/usa/fixture-archive-6']) {
@@ -966,4 +1015,13 @@ test('USA archive cards show a real update separately, and hide missing or earli
     assert.doesNotMatch(unedited.textContent, /Updated:/);
   }
   dom.window.close();
+});
+
+test('Montréal retains separate arrival and forecast links in the article body', async () => {
+  const { dom } = await page('/canada/48-hours-in-montreal-without-a-car');
+  try {
+    const d = dom.window.document;
+    assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?airport=YUL#live-flights-map"]').length, 1);
+    assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?stop=mount-royal#global-weather"]').length, 1);
+  } finally { dom.window.close(); }
 });

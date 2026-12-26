@@ -1,3 +1,5 @@
+import airportRows from '../../../public/data/airports-v1.json';
+import { airportIndex } from '@/utils/airports';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import { defaultCity, stops } from '@/utils/weather';
 import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
@@ -12,7 +14,18 @@ export const metadata = pageMetadata({
   path: '/travel-resources', image: socialImage('travel-resources', 'Travel tools: flights, weather, news and maps'),
 });
 
-export default function TravelResourcesPage({ searchParams }: { searchParams: { stop?: string | string[] } }) {
+// Keep the snapshot on the server. Only the requested airport travels with the page.
+function airportFromQuery(value?: string | string[]) {
+  if (typeof value !== 'string' || !/^[a-z]{3}$/i.test(value)) return null;
+  const code = value.toUpperCase();
+  const row = airportRows.find(entry => entry[0] === code);
+  return row ? airportIndex([row])[0] : null;
+}
+
+export default function TravelResourcesPage({ searchParams }: {
+  searchParams: { stop?: string | string[]; airport?: string | string[] };
+}) {
+  const initialAirport = airportFromQuery(searchParams.airport);
   const initialPlace = stops.find(place => place.id === searchParams.stop) ?? defaultCity;
   return (
     <main className={s.main}>
@@ -25,7 +38,7 @@ export default function TravelResourcesPage({ searchParams }: { searchParams: { 
         </header>
 
         <div className={s.grid}>
-          <FlightMap />
+          <FlightMap key={initialAirport?.code} initialAirport={initialAirport} />
           <WeatherWidget key={initialPlace.id} initialPlace={initialPlace} />
           <NewsFeed />
           <WorldMap />
