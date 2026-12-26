@@ -1,4 +1,6 @@
 import 'leaflet/dist/leaflet.css';
+import { travelNews } from '@/defaultData/travelNews';
+import { currentNews, newsSection } from '@/utils/travelNews';
 import airportRows from '../../../public/data/airports-v1.json';
 import { airportIndex } from '@/utils/airports';
 import { siteUrl } from '@/utils/articleUrl';
@@ -61,6 +63,7 @@ function airportFromQuery(value?: string | string[]) {
 export default function TravelResourcesPage({ searchParams }: {
   searchParams: { stop?: string | string[]; airport?: string | string[]; map?: string | string[] };
 }) {
+  const stories = currentNews(travelNews);
   const initialAirport = airportFromQuery(searchParams.airport);
   const guide = mapGuides.find(item => item.id === searchParams.map);
   const mapPlace = guide?.place ?? defaultCity;
@@ -87,12 +90,12 @@ export default function TravelResourcesPage({ searchParams }: {
         <div className={s.grid}>
           <TravelDashboard initialGuide={guide} key={[initialAirport?.code, initialPlace.id, guide?.id].join('-')}
             initialAirport={initialAirport} initialPlace={initialPlace} cityAirports={cityAirports}>
-            <NewsFeed />
+            <NewsFeed stories={stories} />
           </TravelDashboard>
         </div>
 
         <TravelFaq />
-        <StructuredData value={webPage} />
+        <StructuredData value={{ ...webPage, hasPart: newsSection(stories, pageUrl) }} />
         <StructuredData value={trail} />
         <StructuredData value={places} />
         <p className={s.footer}>
