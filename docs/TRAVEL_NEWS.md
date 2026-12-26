@@ -6,7 +6,15 @@ The section at `/travel-resources#travel-news-trends` combines a compact list of
 
 The Archive link on Travel Resources and the Travel News footer link point to `/travel-news`. Each authored card links to one stable `/travel-news/<id>` report. The archive, the reports, internal links and citation links work without JavaScript. Topic filters change the visible list, keeping one canonical archive URL. Official headlines link directly to their publishers and never generate local pages or sitemap entries.
 
-All published reports, including those retired from Travel Resources, belong to the standard XML sitemap. Unknown and unpublished IDs return HTTP 404 and noindex. The archive includes a CollectionPage and ItemList. Each report includes NewsArticle markup, breadcrumbs, the publication date, an editorial byline and its sources. Tracking parameters resolve to the same clean canonical URL.
+All published reports, including those retired from Travel Resources, belong to the standard XML sitemap. Unknown and unpublished IDs return HTTP 404 and noindex. The archive includes a CollectionPage and ItemList. Use `format: 'news'` for a dated announcement (NewsArticle) and `format: 'guide'` for a practical guide (Article). Both include breadcrumbs, the publication date, an editorial byline and linked sources. Tracking parameters resolve to the same clean canonical URL.
+
+## Editorial transparency
+
+Set `aiDrafted` on each report. A true value adds the disclosure beside the byline and links to `/authors#travel-news-policy`. The policy explains drafting, source checks, timing and how the automated list differs from the archive. It is available in English, Ukrainian and Polish. Only claim personal authorship or human review when confirmed.
+
+The eight December 26, 2026 reports retain their first publication date and original URLs. Seven cover dated announcements. Shenandoah is a winter guide because a change to the NPS webpage does not establish when phone updates stopped. For Montréal the release and FAQ disagree on closing time, so the article explains both times.
+
+For a dated status report linked as an action, `sourceUpdated` records the version cited in the text. For example, Death Valley links to a December 9 release and a December 17 road report. The page displays each date separately. Only visible official links are included in article citations. Retired booking actions also leave the structured data.
 
 ## Automatic official updates
 
@@ -47,18 +55,18 @@ The first review is due by January 2, 2027 for the Badwater Road item. Review ch
 
 ## Photo provenance
 
-The eight card images and corresponding JPEGs are resized crops from the same originals. Dates on archival transport and park credits distinguish them from current conditions. Original links are also attached to each card.
+The eight card images and corresponding JPEGs are resized crops from the same originals. Dates on archival transport and park credits distinguish them from current conditions. Credits include the photographer or agency, year and rights status. The Travel Resources and Travel News copyright notices exclude original U.S. Government works.
 
 | File | Credit and source | Reuse |
 | --- | --- | --- |
 | silver-star.webp | [SPUI, 2005](https://commons.wikimedia.org/wiki/File:Amtrak_139_south_across_Central.jpg) | Public domain, author release |
 | shannon.webp | [Fish Cop, 2007](https://commons.wikimedia.org/wiki/File:Shannon_0586.JPG) | Public domain, author release |
-| montreal.webp | [CanadianPhotographer](https://commons.wikimedia.org/wiki/File:Montreal_Skyline.jpg) | CC0 |
+| montreal.webp | [CanadianPhotographer, 2020](https://commons.wikimedia.org/wiki/File:Montreal_Skyline.jpg) | CC0 |
 | downeaster.webp | [William J. Grimes, 2004](https://commons.wikimedia.org/wiki/File:AMTKdowneastern.JPG) | Public domain, author release |
 | skyline-drive.webp | [National Park Service, 2010](https://npgallery.nps.gov/AssetDetail/1B49E610-155D-451F-675B2555F00C9A3A) | NPS public domain grant |
 | badwater.webp | [National Park Service, 2026](https://www.nps.gov/deva/learn/news/12-9-2026.htm) | NPS staff photo, public domain |
-| singapore.webp | [DvTor8303](https://commons.wikimedia.org/wiki/File:Skyline_of_Singapore_Central_Business_District_20250903.jpg) | CC0 |
-| manhattan.webp | [CommunistSquared](https://commons.wikimedia.org/wiki/File:Midtown_Manhattan_2019.jpg) | CC0 |
+| singapore.webp | [DvTor8303, 2025](https://commons.wikimedia.org/wiki/File:Skyline_of_Singapore_Central_Business_District_20250903.jpg) | CC0 |
+| manhattan.webp | [CommunistSquared, 2019](https://commons.wikimedia.org/wiki/File:Midtown_Manhattan_2019.jpg) | CC0 |
 
 See the [CC0 dedication](https://creativecommons.org/publicdomain/zero/1.0/) and [NPS disclaimer](https://www.nps.gov/aboutus/disclaimer.htm). Check the credit of each new image individually.
 

@@ -15,12 +15,16 @@ export type NewsLink = {
   kind: 'guide' | 'flights' | 'weather' | 'map' | 'source';
   label: string;
   href: string;
+  sourceUpdated?: string;
 };
 
+export const newsPolicyPath = '/authors#travel-news-policy';
 export const archivePath = '/travel-news';
 export const newsHref = (id: string) => archivePath + '/' + id;
 
 export type TravelStory = {
+  format: 'news' | 'guide';
+  aiDrafted: boolean;
   published: string;
   id: string;
   category: typeof newsCategories[number];
@@ -32,6 +36,10 @@ export type TravelStory = {
   photo: { src: string; alt: string; credit: string; href: string };
   links: NewsLink[];
 };
+
+export function storyLabel(story: TravelStory) {
+  return story.format === 'guide' ? story.category + ' · Guide' : story.category;
+}
 
 // Compute once on the server. A reader's time zone cannot change the selection at hydration.
 const easternDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' });

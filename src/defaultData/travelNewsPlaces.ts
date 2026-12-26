@@ -1,42 +1,43 @@
 export const placeDetails = {
   'montreal-igloofete-2027': {
-    description: 'Plan a free Igloofête afternoon in Montréal’s Old Port in 2027. Find the right pier, choose a métro fare and see which activities require registration.',
+    description: 'Plan a free Igloofête afternoon in Montréal’s Old Port in 2027. Check Saturday hours, which activities need registration and how to reach the pier by métro.',
     sections: [
       {
-        heading: 'What you can do without a ticket',
+        heading: 'When to arrive and what to sign up for',
         paragraphs: [
-          'The Saturday afternoon event welcomes all ages. You can walk in, play the oversized games or try mixing music at the Loop DJ workshop. The workshop runs throughout the afternoon. That gives families the flexibility to stop by after lunch or work around a younger child’s nap.',
-          'The one activity to plan around is the weekly challenge. Each Saturday has a different one, and participants sign up at the site by scanning a QR code. If your group wants to compete, look for that code when you arrive. Bring a charged phone and keep it handy under your coat.',
+          'Plan to finish by 5 p.m. The festival’s December 17 announcement and its 2027 schedule both give that closing time, although the FAQ lists 6 p.m. If you can only come late in the day, check the program for your Saturday before heading to the pier.',
+          'All ages can join the giant games and try mixing music at the Loop DJ workshop without a ticket. The weekly challenge is the one activity that requires registration. The challenge changes each Saturday, and you sign up by scanning a QR code at the event.',
         ],
       },
       {
         heading: 'Getting to Jacques-Cartier Pier',
         paragraphs: [
-          'Use Quai Jacques-Cartier as your map destination. The organizers estimate a ten-minute walk from Champ-de-Mars métro station. Allow extra time on snowy sidewalks. The whole event takes place outdoors, so pack warm layers even if you only plan to stay for an hour.',
+          'Enter Quai Jacques-Cartier in your map app. The organizers estimate a ten-minute walk from Champ-de-Mars métro station. To catch the start, aim to leave the station by 12:45 p.m. and allow extra time on snowy sidewalks. The whole event takes place outdoors, so bring warm layers.',
           'The pier is in Montréal’s fare zone A. If you board the métro in Laval or Longueuil, choose an All Modes AB fare for the crossing. Buy the return fare on your way in to skip the ticket line when everyone heads back to the station.',
         ],
       },
     ],
     references: [
-      { label: 'Igloofête activities and registration', href: 'https://igloofest.ca/en/igloofete' },
+      { label: 'Igloofête schedule, registration and FAQ', href: 'https://igloofest.ca/en/igloofete' },
       { label: 'Festival directions and transit fares', href: 'https://igloofest.ca/en/infos-festivaliers/location-and-transportation' },
     ],
   },
   'shenandoah-road-alerts': {
-    description: 'Use Skyline Drive mileposts to check winter access to Big Meadows, find the right Shenandoah entrance and locate seasonal water and restroom stops.',
+    description: 'Check Skyline Drive winter closures by text and online. Use Shenandoah’s mileposts to see whether you can reach Big Meadows from Luray or Elkton.',
     sections: [
       {
-        heading: 'Match the road alert to your entrance',
+        heading: 'Which stretch of Skyline Drive do you need?',
         paragraphs: [
-          'Skyline Drive runs 105 miles, with mileposts increasing as you travel south from Front Royal. If a notice mentions a stretch of road by number, first locate the entrance you plan to use. The park has only four vehicle entrances along the entire drive.',
-          'For Big Meadows at mile 51, a driver coming from Luray on US 211 would enter at Thornton Gap, mile 31.5, and travel south. From Elkton on US 33, the approach runs north from Swift Run Gap, mile 65.5. Use those mileposts to check whether the entire stretch you need is open in both directions.',
+          'Check the park’s Alerts & Conditions page before you lose cell service in the mountains. Look for the entrance names or mileposts in the closure notice. The numbers increase as you drive south from Front Royal, and Big Meadows is at mile 51.',
+          'From Luray, US 211 leads to Thornton Gap at mile 31.5. You need the next 19.5 miles south to be open. From Elkton, US 33 leads to Swift Run Gap at mile 65.5. From there, check the 14.5 miles north to Big Meadows.',
+          'For example, a closure at mile 40 would block the approach from Thornton Gap. You could still drive in from Swift Run Gap if the park confirms that entrance and the entire stretch to mile 51 are open.',
         ],
       },
       {
-        heading: 'Where to stop at Big Meadows in winter',
+        heading: 'What to check before leaving the valley',
         paragraphs: [
-          'Two stops share mile 51 on the park’s December 2026 winter list. The picnic grounds have vault toilets and a frost-proof water spigot. The Byrd Visitor Center has a flush restroom, but the park turns off its outdoor water spigot for winter. Fill your bottles before leaving the valley.',
-          'Check the forecast for the ridge as you pack. Temperatures in the park can run 10 to 20 degrees Fahrenheit below those in the lowlands. Leave extra daylight for the return drive, especially on shaded bends where ice can be hard to see.',
+          'Check the Big Meadows forecast. The ridge can be 10 to 20 degrees Fahrenheit colder than the lowlands, and shaded curves can look dry even when icy. Fill your tank before entering the park because the Big Meadows pumps can be unreliable.',
+          'The park’s winter guide lists two restroom stops at mile 51. The picnic grounds have vault toilets and a frost-proof water spigot. The Byrd Visitor Center has a flush restroom, but its outdoor spigot is off for winter.',
         ],
       },
     ],
@@ -45,20 +46,21 @@ export const placeDetails = {
     ],
   },
   'badwater-road-december-2026': {
-    description: 'Plan a Badwater Basin round trip from Furnace Creek after the December 2026 floods. Check road access, driving time and rules for visiting Lake Manly.',
+    description: 'Death Valley reopened 17 miles of Badwater Road after the December 2026 floods. See how to check the route to Shoshone and plan a trip from Furnace Creek.',
     sections: [
       {
-        heading: 'Allow an hour for the drive alone',
+        heading: 'Check both sections of Badwater Road',
         paragraphs: [
-          'From Furnace Creek Visitor Center, the park estimates about 30 minutes each way in normal conditions. For a visit after the December 2026 flooding, start with the park’s road map. Select the section of Badwater Road south of Highway 190 to check for changes before you leave.',
-          'If access ends at the basin, enter Furnace Creek as your next stop after the salt flats. That gives you a realistic arrival time for the rest of your day. Add time for the view and for slower driving around storm debris. The December road report warned of holes along the pavement edges.',
+          'On the park’s road status map, select the stretch from Highway 190 at Furnace Creek to the Badwater Basin parking area. If you plan to leave the park via Shoshone, check the section south of the basin separately.',
+          'If the southern section is closed, budget for a 34-mile round trip from Furnace Creek. The park estimates 30 minutes each way from the visitor center under normal conditions. Allow at least an hour for driving alone, plus time at the basin and for any storm debris on the road.',
+          'The park’s December 17 report warned of soft shoulders and holes along the pavement edges. Use the parking lot even if the water looks closer from a roadside spot.',
         ],
       },
       {
         heading: 'What to expect at Lake Manly',
         paragraphs: [
           'The park recorded 1.73 inches of rain during the December 1–2 storm. By December 9, the park reported water just a few inches deep across part of the basin. The lake is temporary, so the shoreline may look quite different from the photograph by the time you arrive.',
-          'The park prohibited boating on the shallow lake and warned that dragging a kayak or paddleboard could scar the salt long after the water recedes. For a shorter visit, the parking area itself offers a view. A paved ramp leads to a wooden boardwalk with an uneven surface.',
+          'The park’s announcement ruled out boating and warned that dragging a kayak or paddleboard could scar the salt. You can see the basin from a parked car. A paved ramp leads from the lot to a short wooden boardwalk with an uneven surface.',
         ],
       },
     ],
@@ -67,20 +69,21 @@ export const placeDetails = {
     ],
   },
   'nyc-hotel-week-2027': {
-    description: 'See how NYC Hotel Week calculates the 2027 room discount, compare rates for the same stay and pick dates that overlap with Broadway and Restaurant Week.',
+    description: 'Compare NYC Hotel Week 2027 rates after taxes and fees. See how the 25% room discount works and when to book Broadway shows and Restaurant Week meals.',
     sections: [
       {
         heading: 'How to check the savings on your room',
         paragraphs: [
-          'The hotel sets the starting price for the discount. The city calls it a floating retail rate, meaning the price the property offers on its own website can change. Pull up the hotel’s regular rate and the Hotel Week offer at the same time, using identical dates, room types and guest counts.',
-          'For example, a qualifying $240 nightly rate would drop to $180 before taxes and fees. If you also find a $195 member rate for the same room, Hotel Week saves you $15 more per night. Check whether both rates allow cancellation. The promotion cannot be combined with other discounts, and hotels can exclude specific dates.',
+          'The discount starts from the rate the hotel quotes on its own website. That price can change, so compare the regular price and the Hotel Week offer at the same time. Match the dates, room type, guest count and cancellation terms.',
+          'Suppose a room normally costs $240 per night. Hotel Week would bring it down to $180. If a member rate for the same room is $195, the promotion saves you $15 a night compared with that option. Over three nights, that works out to $45 before taxes and fees.',
+          'The discount applies to the room rate only. Hotels can limit the number of eligible rooms and exclude dates. You cannot combine Hotel Week with another promotion, so compare the final checkout totals before paying.',
         ],
       },
       {
         heading: 'When to book a show or dinner',
         paragraphs: [
-          'If you want to catch a show, NYC Broadway Week overlaps with the hotel deal from January 19 through February 11, 2027. Participating shows offer two tickets for the price of one. NYC Must-See Week runs on the same dates with similar offers at selected attractions, and Restaurant Week adds fixed-price menus.',
-          'Reservations for those three programs open January 6 at 10 a.m. Eastern. If a particular performance is the reason for your trip, check the hotel’s cancellation deadline before booking the room.',
+          'NYC Broadway Week and NYC Must-See Week overlap with the hotel deal from January 19 through February 11, 2027. Participating shows, museums and attractions offer two tickets for the price of one. NYC Restaurant Week runs on the same dates, with fixed-price menus at $30, $45 or $60.',
+          'Reservations for all three programs open January 6, 2027, at 10 a.m. Eastern. If a particular performance is the reason for your trip, check the hotel’s cancellation deadline before booking the room.',
         ],
       },
     ],

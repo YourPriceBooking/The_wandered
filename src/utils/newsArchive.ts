@@ -32,7 +32,9 @@ export function getReport(slug: string, now = new Date()) {
   const score = (item: (typeof edition)[number]) => Number(!item.archived) * 4 +
     Number(item.category === story.category) * 2 + Number(item.country === story.country);
   const related = edition.filter(item => item.id !== slug).sort((a, b) => score(b) - score(a)).slice(0, 3);
-  return { story, related, ...details[story.id] };
+  // Retire booking actions and their structured citations together.
+  const actions = story.links.filter(link => !story.archived || story.category !== 'Travel Deals' || link.kind !== 'source');
+  return { story, actions, related, ...details[story.id] };
 }
 
 export function archiveSchema(stories: TravelStory[]) {
@@ -49,11 +51,11 @@ export function archiveSchema(stories: TravelStory[]) {
   };
 }
 
-export function reportSchema({ story, description, references = [] }: NonNullable<ReturnType<typeof getReport>>) {
+export function reportSchema({ story, actions, description, references = [] }: NonNullable<ReturnType<typeof getReport>>) {
   const url = siteUrl + newsHref(story.id);
   const source = story.source;
   return {
-    '@context': 'https://schema.org', '@type': 'NewsArticle', '@id': url + '#article',
+    '@context': 'https://schema.org', '@type': story.format === 'guide' ? 'Article' : 'NewsArticle', '@id': url + '#article',
     url, headline: story.title, description, image: [heroImage(story).url],
     articleSection: story.category, inLanguage: 'en', datePublished: story.published,
     author: { '@type': 'Organization', name: 'The Wandered', url: siteUrl + editorialUrl }, publisher,
@@ -64,6 +66,9 @@ export function reportSchema({ story, description, references = [] }: NonNullabl
         '@type': 'CreativeWork', url: source.href, publisher: { '@type': 'Organization', name: source.name },
         [source.updated ? 'dateModified' : 'datePublished']: source.date,
       },
+      ...actions.filter(link => link.kind === 'source').map(link => ({
+        '@type': 'CreativeWork', url: link.href, ...(link.sourceUpdated && { dateModified: link.sourceUpdated }),
+      })),
       ...references.map(ref => ({ '@type': 'CreativeWork', name: ref.label, url: ref.href })),
     ],
   };

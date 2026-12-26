@@ -1,4 +1,4 @@
-import { editorialCopy } from '@/defaultData/editorialCopy';
+import { editorialCopy, travelNewsPolicy } from '@/defaultData/editorialCopy';
 import Image from 'next/image';
 import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
 import { getAuthors } from '@/services/getAuthors';
@@ -12,6 +12,7 @@ export { authorsMetadata } from '@/defaultData/authorsSeo';
 export default async function AuthorsPage({ language = 'en' }: { language?: AuthorsLanguage }) {
   const copy = authorsCopy[language];
   const editorial = editorialCopy[language];
+  const policy = travelNewsPolicy[language];
   const authors = authorDirectory(await getAuthors(), language);
 
   return (
@@ -69,7 +70,10 @@ export default async function AuthorsPage({ language = 'en' }: { language?: Auth
             <h2 id="editorial-information">{editorial.title}</h2>
             <p>{editorial.publisher} <a href="https://www.yourpricebooking.com/en/about-company" target="_blank" rel="noopener noreferrer">Your Price Booking OÜ <span aria-hidden="true">↗</span></a></p>
             <p>{editorial.dates} {editorial.sources}</p>
-            <p>{editorial.contact} <a href="https://www.yourpricebooking.com/support" target="_blank" rel="noopener noreferrer">{editorial.help} <span aria-hidden="true">↗</span></a></p>
+            <h3 id="travel-news-policy">{policy.title}</h3>
+            <p>{policy.reporting}</p>
+            <p>{policy.updates}</p>
+            <p>{editorial.contact} <a href="https://www.yourpricebooking.com/support" target="_blank" rel="noopener noreferrer">{editorial.help}<span aria-hidden="true">&nbsp;↗︎</span></a></p>
           </section>
         </div>
       </ExploreLayout>

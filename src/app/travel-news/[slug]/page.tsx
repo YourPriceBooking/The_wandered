@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import StructuredData from '@/components/StructuredData/StructuredData';
 import { siteUrl } from '@/utils/articleUrl';
-import { newsHref } from '@/utils/travelNews';
+import { newsHref, newsPolicyPath, storyLabel } from '@/utils/travelNews';
 import { editorialUrl, getReport, heroImage, newsDate, reportSchema, updatesPath } from '@/utils/newsArchive';
 import { pageMetadata } from '@/utils/seoMetadata';
 import { ArchiveLink, ReportLink, ResourceLink } from '../NewsLinks';
@@ -32,20 +32,23 @@ export function generateMetadata({ params }: Props): Metadata {
 export default function TravelReport({ params }: Props) {
   const report = getReport(params.slug);
   if (!report) notFound();
-  const { story, sections, references, related } = report;
+  const { story, actions, sections, references, related } = report;
   const { id, title, category, country, published, photo, source, archived } = story;
   const subject = { id, category };
   const hero = heroImage(story);
-  const actions = story.links.filter(link => !archived || category !== 'Travel Deals' || link.kind !== 'source');
   return (
     <main className={s.main}>
       <Trail story={story} />
       <StructuredData value={reportSchema(report)} />
       <article>
         <header className={s.headline}>
-          <div className={s.kicker}><strong>{category}</strong><span>{country}</span></div>
+          <div className={s.kicker}><strong>{storyLabel(story)}</strong><span>{country}</span></div>
           <h1>{title}</h1>
-          <p className={s.date}>By <a href={editorialUrl}>The Wandered</a> · <time dateTime={published}>{newsDate(published)}</time></p>
+          <p className={s.date}>
+            <span>By <a href={editorialUrl}>The Wandered</a></span>
+            <span>Published <time dateTime={published}>{newsDate(published)}</time></span>
+            {story.aiDrafted && <a href={newsPolicyPath}>Drafted with AI</a>}
+          </p>
         </header>
         {archived && (
           <p className={s.warning}>
@@ -71,14 +74,21 @@ export default function TravelReport({ params }: Props) {
             {actions.length > 0 && (
               <section>
                 <h2>Plan your trip</h2>
-                {actions.map(link => <ResourceLink key={link.href} story={subject} link={link} />)}
+                {actions.map(link => (
+                  <div key={link.href}>
+                    <ResourceLink story={subject} link={link} />
+                    {link.sourceUpdated && (
+                      <p className={s.date}>Report cited from <time dateTime={link.sourceUpdated}>{newsDate(link.sourceUpdated)}</time></p>
+                    )}
+                  </div>
+                ))}
               </section>
             )}
             <section id="sources">
               <h2>Sources</h2>
               <ResourceLink story={subject} link={{ label: source.name, href: source.href, kind: 'source' }} />
               <div className={s.date}>
-                {source.updated ? 'Updated' : 'Published'} <time dateTime={source.date}>{newsDate(source.date)}</time>
+                {source.updated ? 'Source updated' : 'Source published'} <time dateTime={source.date}>{newsDate(source.date)}</time>
               </div>
               {references?.map(link => <ResourceLink key={link.href} story={subject} link={{ ...link, kind: 'source' }} />)}
             </section>
@@ -92,7 +102,7 @@ export default function TravelReport({ params }: Props) {
             <li key={item.id}>
               <ReportLink story={{ id: item.id, category: item.category }} origin="related">
                 <Image unoptimized loading="lazy" src={item.photo.src} alt={item.photo.alt} width={640} height={320} />
-                <div className={s.kicker}><strong>{item.category}</strong><span>{item.archived ? 'Archive' : item.country}</span></div>
+                <div className={s.kicker}><strong>{storyLabel(item)}</strong><span>{item.archived ? 'Archive' : item.country}</span></div>
                 <h3>{item.title}</h3>
               </ReportLink>
             </li>
