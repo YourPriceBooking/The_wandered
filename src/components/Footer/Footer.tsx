@@ -32,7 +32,7 @@ export default function Footer() {
 					{footerLinkData.map((block, i) => {
 						return (
 							<div key={i} className={s.navBlock}>
-								<h2 className={s.linkTitle}>{block.title}</h2>
+								{block.title.trim() && <h2 className={s.linkTitle}>{block.title}</h2>}
 								<ul className={s.linkBlock}>
 									{block.links.map((link, i) => {
 										const href = link.src === '/authors' ? authorsPath(section) : link.src;

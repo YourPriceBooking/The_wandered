@@ -42,18 +42,16 @@
 }
 .actions {
   margin-top: auto;
+  display: grid;
+  justify-items: start;
   @media (min-width: 571px) { &:last-child { margin-bottom: 17px; } }
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-  align-items: center;
   a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     font-size: 15px;
+    line-height: 1.35;
     font-weight: 600;
     &:first-child { color: var(--rust); }
-    span { margin-left: 4px; }
   }
 }

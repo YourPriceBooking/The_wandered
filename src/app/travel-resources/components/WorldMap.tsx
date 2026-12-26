@@ -202,7 +202,7 @@ export default function WorldMap({ initialGuide, cityAirports, ...tools }: Props
     <section id="explore-world-map" aria-labelledby="explore-world-map-title" className={s.world}>
       <noscript><style>{`.${s.heading} button, .${s.search} { display: none; }`}</style></noscript>
       <div className={s.heading}>
-        <h2 id="explore-world-map-title" className={shared.title}>Explore World Map</h2>
+        <h2 id="explore-world-map-title" className={shared.title}>Interactive World Map &amp; Distance Calculator</h2>
         <button type="button" onClick={() => {
           trackMap('map_action', overview ? 'back' : 'overview');
           setOverview(!overview);
@@ -210,7 +210,7 @@ export default function WorldMap({ initialGuide, cityAirports, ...tools }: Props
       </div>
       <p className={shared.description}>{overview
         ? 'Select a book icon to read a guide. Select a number to zoom in, or choose a place from the list.'
-        : 'Find a city’s local time, weather and nearby airports. Add a second city to compare clocks and measure the straight-line distance. Select a book icon to read a guide.'}</p>
+        : 'Choose a city for A to see local time, weather and nearby airports. Add a second city for B to compare clocks and see the straight-line distance in miles and kilometers. Select a book icon to read a guide.'}</p>
       <div className={s.search} hidden={overview}>
         <div className={s.field}>
           <span className={s.badge}>A</span>

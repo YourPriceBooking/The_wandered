@@ -2,6 +2,17 @@
   width: 100%;
   min-height: 100vh;
   padding-bottom: 2rem;
+  color: #202622;
+  > div { margin-top: 12px; }
+}
+
+.breadcrumbs {
+  color: #526357;
+  font-size: 13px;
+  line-height: 1.5;
+  ol { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+  li + li::before { content: '/'; margin-right: 10px; color: #819088; }
+  a { display: inline-block; padding: 12px 0; text-decoration: underline; text-underline-offset: 3px; }
 }
 
 .header {
@@ -10,13 +21,54 @@
 }
 
 .headerTitle {
-  font-size: 1.875rem;
-  font-weight: 700;
+  color: #243f33;
+  font: 700 clamp(1.7rem, 3.3vw, 2.25rem)/1.2 Georgia, serif;
+  text-wrap: balance;
 }
 
 .headerDescription {
-  margin-top: 0.75rem;
-  line-height: 1.6;
+  max-width: 740px;
+  margin: 0.75rem auto 0;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  justify-content: center;
+  margin-top: 20px;
+  a {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    color: #243f33;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 8px 16px;
+    min-height: 44px;
+    border: 1px solid #cbd5ca;
+    border-radius: 9px;
+    svg { color: #a33f17; flex: none; }
+    &:hover { background: #eef2eb; border-color: #243f33; }
+  }
+  @media (max-width: 850px) {
+    gap: 6px;
+    a { font-size: 14px; padding-inline: 9px; gap: 6px; }
+  }
+  @media (max-width: 700px) {
+    a { flex: 1 0 30%; flex-direction: column; gap: 3px; padding-inline: 3px; }
+  }
+  @media (max-width: 375px) {
+    a { font-size: 13px; }
+  }
+}
+
+.breadcrumbs a:focus-visible, .shortcuts a:focus-visible, .faq :focus-visible {
+  outline: 3px solid #aa471c;
+  outline-offset: 2px;
 }
 
 .grid {
@@ -31,8 +83,9 @@
 
 .title {
   margin-bottom: 0.75rem;
-  font-size: 1.25rem;
-  font-weight: 600;
+  color: #243f33;
+  font: 700 1.375rem/1.25 Georgia, serif;
+  text-wrap: balance;
 }
 
 .description {
@@ -70,6 +123,34 @@
     outline-offset: 4px;
     border-radius: 2px;
   }
+}
+
+.faq {
+  margin-top: 36px;
+  color: #243f33;
+  details { border-top: 1px solid #cbd5ca; }
+  details:last-child { border-bottom: 1px solid #cbd5ca; }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    line-height: 1.45;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 4px;
+    &::-webkit-details-marker { display: none; }
+    &::after { content: '+'; font: 22px/1 'Segoe UI', sans-serif; }
+    &:hover { color: #963612; }
+  }
+  details[open] summary::after { content: '−'; }
+  p {
+    max-width: 78ch;
+    color: #303e36;
+    line-height: 1.6;
+    padding: 0 4px 16px;
+  }
+  a { color: #963612; text-decoration: underline; text-underline-offset: 3px; }
 }
 
 .footer {

@@ -4,25 +4,36 @@ import { airportIndex } from '@/utils/airports';
 import { siteUrl } from '@/utils/articleUrl';
 import { mapGuides } from '@/utils/mapGuides';
 import { nearbyAirports } from '@/utils/tripMap';
-import { serializeStructuredData } from '@/utils/structuredData';
+import { breadcrumbStructuredData, publisher } from '@/utils/structuredData';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import { defaultCity, stops } from '@/utils/weather';
+import StructuredData from '@/components/StructuredData/StructuredData';
 import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
-import TravelDashboard from "./components/TravelDashboard";
-import NewsFeed from "./components/NewsFeed";
+import TravelDashboard from './components/TravelDashboard';
+import TravelFaq from './components/TravelFaq';
+import TravelNavigation from './components/TravelNavigation';
+import NewsFeed from './components/NewsFeed';
 
-import s from "./Travel-resources.module.scss";
-export const metadata = pageMetadata({
+import s from './Travel-resources.module.scss';
+
+const pageUrl = siteUrl + '/travel-resources';
+const heading = 'Travel Tools for Flights, Weather and Maps';
+const breadcrumbs = [
+  { name: 'Home', url: siteUrl + '/' },
+  { name: 'Travel Resources', url: pageUrl },
+];
+const page = {
   title: 'Travel Tools: Flight Status, Weather & World Map | The Wandered',
   description: 'Check flight status and airport delays, compare local times and forecasts, measure the distance between cities and explore travel guides on a world map.',
   path: '/travel-resources', image: socialImage('travel-resources', 'Travel tools: flights, weather, news and maps'),
-});
+};
+export const metadata = pageMetadata(page);
 
 // Only the initial city's nearby options and any explicit airport go to the browser.
 const airports = airportIndex(airportRows);
 const places = {
   '@context': 'https://schema.org', '@type': 'ItemList',
-  '@id': siteUrl + '/travel-resources#map-guides', name: 'Places from our travel guides',
+  '@id': pageUrl + '#map-guides', name: 'Explore Destinations & Travel Guides',
   itemListElement: mapGuides.map(({ label, article, title, place }, i) => ({
     '@type': 'ListItem', position: i + 1,
     item: {
@@ -31,6 +42,14 @@ const places = {
       subjectOf: { '@type': 'BlogPosting', url: siteUrl + article, headline: title },
     },
   })),
+};
+
+const trail = { ...breadcrumbStructuredData(breadcrumbs), '@id': pageUrl + '#breadcrumbs' };
+const webPage = {
+  '@context': 'https://schema.org', '@type': 'WebPage', '@id': pageUrl, url: pageUrl,
+  name: page.title, headline: heading, description: page.description, inLanguage: 'en',
+  isPartOf: { '@id': siteUrl + '/#website' }, publisher,
+  breadcrumb: { '@id': trail['@id'] }, mentions: { '@id': places['@id'] },
 };
 
 function airportFromQuery(value?: string | string[]) {
@@ -50,11 +69,19 @@ export default function TravelResourcesPage({ searchParams }: {
   return (
     <main className={s.main}>
       <ExploreLayout path="/travel-resources">
+        <nav className={s.breadcrumbs} aria-label="Breadcrumbs">
+          <ol>
+            <li><a href={breadcrumbs[0].url}>{breadcrumbs[0].name}</a></li>
+            <li aria-current="page">{breadcrumbs[1].name}</li>
+          </ol>
+        </nav>
         <header className={s.header}>
-          <h1 className={s.headerTitle}>Travel Tools for Flights, Weather and Maps</h1>
+          <h1 className={s.headerTitle}>{heading}</h1>
           <p className={s.headerDescription}>
-            Plan your next trip with live flight tracking, city weather forecasts, travel headlines and distances between cities. Explore the tools below or open their providers in a new tab.
+            Check your flight status and the forecast for your arrival. Compare local times and distances between
+            cities, find nearby airports and explore travel guides.
           </p>
+          <TravelNavigation />
         </header>
 
         <div className={s.grid}>
@@ -64,7 +91,10 @@ export default function TravelResourcesPage({ searchParams }: {
           </TravelDashboard>
         </div>
 
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(places) }} />
+        <TravelFaq />
+        <StructuredData value={webPage} />
+        <StructuredData value={trail} />
+        <StructuredData value={places} />
         <p className={s.footer}>
           Map, flight and weather data come from external services. Coverage and update frequency vary.
           If a tool does not load, use its source link above.

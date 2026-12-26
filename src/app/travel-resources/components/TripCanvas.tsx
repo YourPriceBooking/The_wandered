@@ -43,7 +43,7 @@ function guideCard(guide: MapGuide, onRead: () => void) {
   const card = document.createElement('div');
   card.className = s.story;
   const image = document.createElement('img');
-  image.alt = '';
+  image.alt = guide.imageAlt;
   image.src = guide.image;
   image.onerror = () => { image.hidden = true; };
   card.append(image);
@@ -61,14 +61,12 @@ function guideCard(guide: MapGuide, onRead: () => void) {
     if (guide.credit.license) credit.append(', ', source(guide.credit.license, 'CC BY-SA 4.0'), ', resized.');
     card.append(credit);
   }
-  const title = document.createElement('strong');
-  title.textContent = guide.title;
   const read = document.createElement('a');
   read.href = guide.article;
-  read.textContent = 'Read guide →';
+  read.textContent = guide.linkText;
   read.addEventListener('click', onRead);
   read.addEventListener('auxclick', event => { if (event.button === 1) onRead(); });
-  card.append(title, read);
+  card.append(read);
   return card;
 }
 
