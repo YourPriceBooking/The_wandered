@@ -1,4 +1,5 @@
 import { sendGAEvent } from '@next/third-parties/google';
+import { mapGuides, mapHref } from '@/utils/mapGuides';
 import { flightGuides } from '@/utils/flightGuides';
 import { weatherGuides } from '@/utils/weatherGuides';
 
@@ -10,6 +11,13 @@ export function trackTravelLink(event: React.MouseEvent<HTMLElement>) {
 
   const { pathname, origin } = window.location;
   const returning = pathname === '/travel-resources';
+  const map = mapGuides.find(item => pathname === item.article && link.href === origin + mapHref(item.id));
+  if (map) {
+    sendGAEvent('event', 'article_to_tool', {
+      tool: 'map', action: 'guide', guide_path: map.article, stop_id: map.id, link_url: link.href,
+    });
+    return;
+  }
   const flight = flightGuides.find(item => pathname === item.article && link.href === origin + item.href);
   if (flight) {
     sendGAEvent('event', 'article_to_tool', {

@@ -507,6 +507,78 @@ test('world map renders independent city searches and useful New York links befo
   } finally { dom.window.close(); }
 });
 
+test('map guides link to the articles and describe the same six places in structured data', async () => {
+  const { mapGuides } = require('./helpers/load-ts.cjs')('src/utils/mapGuides.ts');
+  const { dom } = await page('/travel-resources');
+  try {
+    const d = dom.window.document;
+    const cards = d.querySelectorAll('#map-guides li');
+    assert.equal(cards.length, 6);
+    assert.equal(cards.length, mapGuides.length);
+    const list = [...d.querySelectorAll('script[type="application/ld+json"]')]
+      .map(script => JSON.parse(script.textContent)).find(value => value['@id'] === 'https://www.thewandered.com/travel-resources#map-guides');
+    assert.equal(list['@type'], 'ItemList');
+    assert.equal(list.itemListElement.length, cards.length);
+    for (const [index, guide] of mapGuides.entries()) {
+      const card = cards[index];
+      assert.equal(card.querySelector('h4').textContent, guide.label);
+      assert.equal(card.querySelectorAll('a[href="' + guide.article + '"]').length, 1);
+      assert.equal(card.querySelectorAll('a[href="/travel-resources?map=' + guide.id + '#explore-world-map"]').length, 1);
+      const { position, item } = list.itemListElement[index];
+      assert.equal(position, index + 1);
+      assert.equal(item['@type'], 'Place');
+      assert.equal(item.name, guide.label);
+      assert.deepEqual(item.geo, { '@type': 'GeoCoordinates', latitude: guide.place.lat, longitude: guide.place.lon });
+      assert.deepEqual(item.subjectOf, {
+        '@type': 'BlogPosting', url: 'https://www.thewandered.com' + guide.article, headline: guide.title,
+      });
+    }
+  } finally { dom.window.close(); }
+});
+
+test('map links preselect a place, its nearby airports and weather in the initial HTML', async () => {
+  const { mapGuides, mapHref } = require('./helpers/load-ts.cjs')('src/utils/mapGuides.ts');
+  const airports = { 'new-york': 'JFK', montreal: 'YUL', shenandoah: 'IAD', uluru: 'AYQ', daintree: 'CNS', singapore: 'SIN' };
+  for (const { id, place } of mapGuides) {
+    const { response, dom } = await page(mapHref(id));
+    try {
+      const d = dom.window.document;
+      assert.equal(response.status, 200, id);
+      assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com/travel-resources');
+      const section = d.getElementById('explore-world-map');
+      assert.equal(section.querySelector('input[aria-label="From city"]').value, place.name, id);
+      const map = new URL(section.querySelector('a[href^="https://www.openstreetmap.org/"]').href);
+      assert.equal(map.searchParams.get('mlat'), String(place.lat), id);
+      assert.equal(map.searchParams.get('mlon'), String(place.lon), id);
+      assert.ok(section.querySelector('a[href="/travel-resources?airport=' + airports[id] + '#live-flights-map"]'), id);
+      const weather = new URL(d.querySelector('#global-weather iframe').src);
+      assert.equal(weather.searchParams.get('lat'), place.lat.toFixed(4), id);
+      assert.equal(weather.searchParams.get('lon'), place.lon.toFixed(4), id);
+    } finally { dom.window.close(); }
+  }
+});
+
+test('invalid map IDs fall back to New York and explicit airport and weather selections take priority', async () => {
+  for (const query of ['map=unknown', 'map=montreal&map=uluru']) {
+    const { dom } = await page('/travel-resources?' + query);
+    try {
+      const d = dom.window.document;
+      assert.equal(d.querySelector('#explore-world-map input[aria-label="From city"]').value, 'New York City');
+      assert.match(d.querySelector('#global-weather iframe').title, /New York City/);
+      assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com/travel-resources');
+    } finally { dom.window.close(); }
+  }
+  const { dom } = await page('/travel-resources?map=singapore&airport=JFK&stop=mount-royal');
+  try {
+    const d = dom.window.document;
+    assert.equal(d.querySelector('#explore-world-map input[aria-label="From city"]').value, 'Singapore');
+    assert.ok(d.querySelector('#explore-world-map a[href="/travel-resources?airport=SIN#live-flights-map"]'));
+    assert.ok(d.querySelector('#live-flights-map a[href="https://www.flightstats.com/v2/flight-tracker/arrivals/JFK"]'));
+    assert.match(d.querySelector('#global-weather iframe').title, /Kondiaronk/);
+    assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com/travel-resources');
+  } finally { dom.window.close(); }
+});
+
 test('flight checks work in the initial HTML, independently of the aircraft map', async () => {
   const { dom } = await page('/travel-resources');
   try {
@@ -1018,6 +1090,7 @@ test('NYC guide has only the 2027 public address with one unchanged backend reco
   assert.equal(schema.headline, d.querySelector('h1').textContent);
   assert.equal(d.querySelector('.ql-editor p').textContent, 'Archive body');
   assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?airport=JFK#live-flights-map"]').length, 1);
+  assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?map=new-york#explore-world-map"]').length, 1);
   assert.equal(lookups(), previous + 1);
   dom.window.close();
   for (const path of ['/usa', '/wandered-posts?search=nyc-transport-fixture', '/usa/fixture-archive-6']) {
@@ -1053,11 +1126,12 @@ test('USA archive cards show a real update separately, and hide missing or earli
   dom.window.close();
 });
 
-test('Montréal retains separate arrival and forecast links in the article body', async () => {
+test('Montréal retains separate arrival, map and forecast links in the article body', async () => {
   const { dom } = await page('/canada/48-hours-in-montreal-without-a-car');
   try {
     const d = dom.window.document;
     assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?airport=YUL#live-flights-map"]').length, 1);
+    assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?map=montreal#explore-world-map"]').length, 1);
     assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?stop=mount-royal#global-weather"]').length, 1);
   } finally { dom.window.close(); }
 });

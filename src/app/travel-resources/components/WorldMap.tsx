@@ -3,9 +3,12 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { airportIndex, type Airport } from '@/utils/airports';
+import { mapGuides, type MapGuide } from '@/utils/mapGuides';
+import { openMapPin, readMapPopup, trackMap } from '@/utils/trackMap';
 import { distanceKm, nearbyAirports, timeDifference } from '@/utils/tripMap';
 import { conditions, defaultCity } from '@/utils/weather';
 import type { Place } from '@/utils/weatherCities';
+import GuideList from './GuideList';
 import CitySearch from './CitySearch';
 import { useForecast, type WeatherState } from './useForecast';
 import shared from '../Travel-resources.module.scss';
@@ -18,6 +21,7 @@ const TripCanvas = dynamic(() => import('./TripCanvas'), {
 });
 
 type Props = {
+  initialGuide?: MapGuide;
   cityAirports: Airport[];
   forecastCity: Place;
   weather: WeatherState;
@@ -52,7 +56,7 @@ function mapUrl(city: Place) {
 
 function CityCard({ city, letter, now, airports, listFailed, forecastCity, weather, metric, showForecast, showAirport }: {
   city: Place; letter: string; now: number; listFailed: boolean; airports?: ReturnType<typeof nearbyAirports>;
-} & Omit<Props, 'cityAirports'>) {
+} & Omit<Props, 'cityAirports' | 'initialGuide'>) {
   const sharedWeather = city.id === forecastCity.id;
   const extra = useForecast(now && !sharedWeather ? city : undefined);
   const { forecast, failed } = sharedWeather ? weather : extra;
@@ -75,7 +79,7 @@ function CityCard({ city, letter, now, airports, listFailed, forecastCity, weath
               {' '}{conditions(hour.symbol)}</span>
             : (forecast || failed) ? 'Forecast unavailable' : 'Loading forecast…'}
           <button type="button" aria-label={'7-day forecast for ' + city.name}
-            onClick={() => { showForecast({ ...city }); jumpTo('global-weather'); }}>
+            onClick={() => { trackMap('map_action', 'forecast'); showForecast({ ...city }); jumpTo('global-weather'); }}>
             7-day forecast ↑
           </button>
         </div>
@@ -89,6 +93,7 @@ function CityCard({ city, letter, now, airports, listFailed, forecastCity, weath
             onClick={event => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
               event.preventDefault();
+              trackMap('map_action', 'airport');
               showAirport(airport);
               jumpTo('live-flights-map');
             }}>
@@ -100,24 +105,63 @@ function CityCard({ city, letter, now, airports, listFailed, forecastCity, weath
   );
 }
 
-export default function WorldMap({ cityAirports, ...tools }: Props) {
-  const [from, setFrom] = useState(defaultCity);
+// Keep the selected guide shareable without reloading the flight and weather tools.
+function updateMapLink(guide?: MapGuide) {
+  const url = new URL(window.location.href);
+  if (guide) {
+    url.searchParams.set('map', guide.id);
+    url.hash = 'explore-world-map';
+  } else if (url.searchParams.has('map')) {
+    url.searchParams.delete('map');
+  } else return;
+  window.history.replaceState(null, '', url);
+}
+
+export default function WorldMap({ initialGuide, cityAirports, ...tools }: Props) {
+  const initialCity = initialGuide?.place ?? defaultCity;
+  const [from, setFrom] = useState(initialCity);
+  const [selectedGuide, setSelectedGuide] = useState(initialGuide);
+  const [overview, setOverview] = useState(false);
   const [to, setTo] = useState<Place>();
   const [now, setNow] = useState(0);
   const [directory, setDirectory] = useState<Airport[]>();
   const [failed, setFailed] = useState(false);
-  const section = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+
+  function pickGuide(guide: MapGuide, source: 'overview' | 'list' = 'list') {
+    setOverview(false);
+    setFrom(guide.place);
+    setTo(undefined);
+    // A second click should reopen a popup the reader previously closed.
+    setSelectedGuide({ ...guide });
+    updateMapLink(guide);
+    trackMap('map_guide_open', source, guide);
+    requestAnimationFrame(() => {
+      canvas.current?.focus({ preventScroll: true });
+      canvas.current?.scrollIntoView({ block: 'center' });
+    });
+  }
+
+  function choose(city: Place, field: 'from' | 'to') {
+    setSelectedGuide(undefined);
+    updateMapLink();
+    if (field === 'from') setFrom(city);
+    else setTo(city);
+    trackMap('map_city_select', field);
+    if (field === 'to' || to) trackMap('map_compare', 'cities');
+  }
 
   useEffect(() => {
-    if (!section.current || !('IntersectionObserver' in window)) { setNow(Date.now()); return; }
+    if (!canvas.current || !('IntersectionObserver' in window)) { setNow(Date.now()); return; }
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       setNow(Date.now());
-    }, { rootMargin: '200px' });
-    observer.observe(section.current);
+      trackMap('map_view', initialGuide ? 'preselected' : 'visible', initialGuide);
+    });
+    observer.observe(canvas.current);
     return () => observer.disconnect();
-  }, []);
+  }, [initialGuide]);
 
   const active = now > 0;
   useEffect(() => {
@@ -128,7 +172,7 @@ export default function WorldMap({ cityAirports, ...tools }: Props) {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
   }, [active]);
 
-  const needDirectory = from.id !== defaultCity.id || !!to;
+  const needDirectory = from.id !== initialCity.id || (!!to && to.id !== initialCity.id);
   useEffect(() => {
     if (!needDirectory || directory || failed) return;
     const request = new AbortController();
@@ -147,59 +191,76 @@ export default function WorldMap({ cityAirports, ...tools }: Props) {
 
   const options = useMemo(() => {
     function nearby(city: Place) {
-      const index = city.id === defaultCity.id ? cityAirports : directory;
+      const index = city.id === initialCity.id ? cityAirports : directory;
       return index && nearbyAirports(city, index);
     }
     return { start: nearby(from), end: to && nearby(to) };
-  }, [from, to, cityAirports, directory]);
+  }, [from, to, cityAirports, directory, initialCity.id]);
   const markers = useMemo(() => to ? noMarkers : options.start?.map(x => x.airport) ?? noMarkers, [options, to]);
 
   return (
-    <section id="explore-world-map" aria-labelledby="explore-world-map-title" ref={section} className={s.world}>
-      <h2 id="explore-world-map-title" className={shared.title}>Explore World Map</h2>
-      <p className={shared.description}>Find a city to see its local time, weather and nearby airports. Add a second city to compare clocks and measure the straight-line distance.</p>
-      <div className={s.search}>
+    <section id="explore-world-map" aria-labelledby="explore-world-map-title" className={s.world}>
+      <noscript><style>{`.${s.heading} button, .${s.search} { display: none; }`}</style></noscript>
+      <div className={s.heading}>
+        <h2 id="explore-world-map-title" className={shared.title}>Explore World Map</h2>
+        <button type="button" onClick={() => {
+          trackMap('map_action', overview ? 'back' : 'overview');
+          setOverview(!overview);
+        }}>{overview ? 'Back to city search' : 'Show all ' + mapGuides.length + ' guide locations'}</button>
+      </div>
+      <p className={shared.description}>{overview
+        ? 'Select a book icon to read a guide. Select a number to zoom in, or choose a place from the list.'
+        : 'Find a city’s local time, weather and nearby airports. Add a second city to compare clocks and measure the straight-line distance. Select a book icon to read a guide.'}</p>
+      <div className={s.search} hidden={overview}>
         <div className={s.field}>
           <span className={s.badge}>A</span>
-          <CitySearch field="from" selection={from.name} choose={setFrom} />
+          <CitySearch field="from" selection={from.name} choose={city => choose(city, 'from')} />
         </div>
         <button type="button" className={s.swap} aria-label="Swap cities" title="Swap cities"
-          disabled={!to} onClick={() => { if (to) { setFrom(to); setTo(from); } }}>
+          disabled={!to} onClick={() => { if (to) { trackMap('map_action', 'swap'); setFrom(to); setTo(from); } }}>
           <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true">
             <path d="M3 8h17l-5-5M21 16H4l5 5" />
           </svg>
         </button>
         <div className={s.field}>
           <span className={s.badge}>B</span>
-          <CitySearch field="to" selection={to?.name} choose={setTo} />
-          {to && <button type="button" aria-label="Clear second city" onClick={() => setTo(undefined)}>×</button>}
+          <CitySearch field="to" selection={to?.name} choose={city => choose(city, 'to')} />
+          {to && <button type="button" aria-label="Clear second city" onClick={() => { trackMap('map_action', 'clear'); setTo(undefined); }}>×</button>}
         </div>
       </div>
       <div role="status">
-        {to && <div className={s.summary}>
+        {!overview && to && <div className={s.summary}>
           <span>Straight-line distance <b>{distance(distanceKm(from, to))}</b></span>
           {now > 0 && <span>{to.name} · {difference(timeDifference(from.timezone, to.timezone, now), from.name)}</span>}
         </div>}
       </div>
       <div className={s.layout}>
-        <div className={s.canvas}>
-          {active ? <TripCanvas from={from} to={to} airports={markers} /> :
+        <div className={s.canvas} ref={canvas} tabIndex={-1}>
+          {active ? <TripCanvas from={from} to={to} airports={markers} overview={overview}
+            selectedGuide={selectedGuide} onGuideOpen={openMapPin} onGuideRead={readMapPopup} /> :
             <div className={s.placeholder}><noscript>Enable JavaScript to search and compare cities or open the map below.</noscript></div>}
         </div>
-        <div className={s.cards}>
+        {overview ? <div className={s.locations}>
+          <h3>Explore a place</h3>
+          {mapGuides.map(guide => <button type="button" key={guide.id} onClick={() => pickGuide(guide, 'overview')}>
+            <span>{guide.label}<small>{guide.place.region || guide.place.country}</small></span>
+            <span aria-hidden="true">→</span>
+          </button>)}
+        </div> : <div className={s.cards}>
           <CityCard key={from.id} city={from} letter="A" now={now} listFailed={failed} airports={options.start} {...tools} />
           {to && <CityCard key={to.id === from.id ? 'repeat' : to.id} city={to} letter="B" now={now} listFailed={failed} airports={options.end} {...tools} />}
           {needDirectory && failed && <button type="button" onClick={() => setFailed(false)}>Retry airport list</button>}
-        </div>
+        </div>}
       </div>
       <div className={s.links}>
-        <a href="#live-flights-map">Check flight status ↑</a>
-        <a href={mapUrl(from)} target="_blank" rel="noopener noreferrer">Open {from.name} in OpenStreetMap ↗</a>
-        {to && <a href={mapUrl(to)} target="_blank" rel="noopener noreferrer">Open {to.name} in OpenStreetMap ↗</a>}
+        <a href="#live-flights-map" onClick={() => trackMap('map_action', 'flights')}>Check flight status ↑</a>
+        {!overview && <a href={mapUrl(from)} target="_blank" rel="noopener noreferrer">Open {from.name} in OpenStreetMap ↗</a>}
+        {!overview && to && <a href={mapUrl(to)} target="_blank" rel="noopener noreferrer">Open {to.name} in OpenStreetMap ↗</a>}
       </div>
-      <p className={s.credit}>Airport distances are measured from city centers. Select a code for delays and flight boards.
+      <p className={s.credit}>Airport distances are measured from the selected locations. Select a code for delays and flight boards.
         {' '}Cities by <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
         airports by <a href="https://ourairports.com/data/">OurAirports</a>, forecasts by <a href="https://api.met.no/">MET Norway</a>.</p>
+      <GuideList pickGuide={pickGuide} />
     </section>
   );
 }
