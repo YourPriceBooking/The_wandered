@@ -22,12 +22,16 @@ test('published map pins have unique IDs, valid destinations and local guide lin
     assert.equal(byId.get(id).place.id, placeId, id);
   }
   assert.notEqual(byId.get('uluru').image, byId.get('daintree').image);
+  assert.equal(new Set(mapGuides.map(g => g.linkText)).size, mapGuides.length);
+  assert.equal(new Set(mapGuides.map(g => g.imageAlt)).size, mapGuides.length);
   for (const guide of mapGuides) {
     const { id, place } = guide;
     assert.match(id, /^[a-z0-9-]+$/);
     assert.equal(mapHref(id), '/travel-resources?map=' + id + '#explore-world-map');
     assert.match(guide.article, /^\/[a-z-]+\/[a-z0-9-]+$/);
     assert.ok(guide.title.trim() && guide.label.trim() && guide.summary.trim(), id);
+    assert.ok(guide.linkText.trim() && !/^Read guide/i.test(guide.linkText), id);
+    assert.ok(guide.imageAlt.trim() && guide.imageAlt !== guide.label, id);
     assert.equal(new URL(guide.image).origin, 'https://res.cloudinary.com');
     assert.ok(Math.abs(place.lat) <= 90 && Math.abs(place.lon) <= 180, id);
     assert.ok(place.timezone && new Intl.DateTimeFormat('en', { timeZone: place.timezone }), id);

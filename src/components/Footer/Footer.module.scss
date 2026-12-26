@@ -113,8 +113,8 @@
   .navBlock:nth-child(5) { grid-area: social; }
   .navBlock:nth-child(6) { grid-area: mobile; }
 
-  .navBlock:nth-child(4) { padding-top: 2.5rem; }
-  .navBlock:nth-child(4) { font-size: 24px; }
+  .navBlock:nth-child(4) { padding-top: 3.25rem; font-size: 24px; }
+  .linkBlock:only-child { margin-top: 1rem; }
   
   .navBlock {
     display: flex;
@@ -173,10 +173,7 @@
 
   .navBlock:nth-child(3) {min-width: 0;}
   .navBlock:nth-child(4) { font-size: 20px; }
-  .navBlock:nth-child(4) h2 {
-     margin-top: -90px;
-     margin-bottom: 20px;
-     }
+  .linkBlock:only-child { margin-top: -70px; }
   
   .navBlock {
     flex-direction: column;
@@ -251,6 +248,7 @@
     font-size: 1rem;
     margin-bottom: 0.25rem;
   }
+  .linkBlock:only-child { margin-top: 0.25rem; }
   
   .linkBlock li {
     margin-bottom: 0.375rem;

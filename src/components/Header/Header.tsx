@@ -283,16 +283,12 @@ export default function Header() {
             <SearchField variant="header" placeholder={copy.placeholder} onSearch={closeMenus} />
           </Suspense>
         </div>
-        <nav className={s.tools} aria-label={copy.tools}>
-          <a
-            href="/travel-resources"
-            className={`${s.toolsLabel} ${section === 'travel-resources' ? s.active : ''}`}
-            aria-current={section === 'travel-resources' ? 'page' : undefined}
-          >
-            {copy.tools}
-          </a>
-          <div className={s.toolLinks}>{toolLinks}</div>
-        </nav>
+        {pathname !== '/travel-resources' && (
+          <nav className={s.tools} aria-label={copy.tools}>
+            <a href="/travel-resources" className={s.toolsLabel}>{copy.tools}</a>
+            <div className={s.toolLinks}>{toolLinks}</div>
+          </nav>
+        )}
       </div>
     </div>
   );

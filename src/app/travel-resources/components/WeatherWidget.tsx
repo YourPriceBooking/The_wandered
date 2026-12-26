@@ -166,13 +166,16 @@ export default function WeatherWidget({ selected, setSelected, weather, metric, 
   return (
     <section id="global-weather" aria-labelledby="global-weather-title" className={s.weather} ref={section}>
       <div className={s.heading}>
-        <h2 className={styles.title} id="global-weather-title">Travel Weather Forecasts by Destination</h2>
+        <h2 className={styles.title} id="global-weather-title">7-Day Weather Forecast by City</h2>
         <div role="group" aria-label="Weather units">
           {[false, true].map(si => <button key={String(si)} type="button" aria-pressed={metric === si}
             onClick={() => setMetric(si)}>{si ? '°C' : '°F'}</button>)}
         </div>
       </div>
-      <p className={styles.description}>Find a city worldwide and compare two times on any of the next seven days. All times are local to your destination.</p>
+      <p className={styles.description}>
+        Search by city, adding a state or country if needed, such as Paris, TX. Choose a day to compare temperature,
+        wind and precipitation at two different times. All times are local to your destination.
+      </p>
       <CitySearch choose={city => select(city, 'search')} />
       <div className={s.quick} role="group" aria-label="Quick destinations">
         {stops.map(p => <button key={p.id} type="button" aria-pressed={selected.id === p.id}

@@ -404,6 +404,89 @@ for (const [country, language, updated] of [['usa','en','Updated'],['ukraine','u
   });
 }
 
+test('travel shortcuts, named sections and practical answers are usable without JavaScript', async () => {
+  const { dom } = await page('/travel-resources');
+  try {
+    const d = dom.window.document;
+    const expected = [
+      ['live-flights-map', 'H2', 'Live Flight Tracker & Airport Delays'],
+      ['global-weather', 'H2', '7-Day Weather Forecast by City'],
+      ['travel-news-trends', 'H2', 'Latest Travel News & Updates'],
+      ['explore-world-map', 'H2', 'Interactive World Map & Distance Calculator'],
+      ['map-guides', 'H3', 'Explore Destinations & Travel Guides'],
+    ];
+    // The page shortcuts replace the desktop strip here. Keep the mobile menu available.
+    assert.equal(d.querySelectorAll('nav:not(#mobile-navigation) a[href="/travel-resources#live-flights-map"]').length, 0);
+    assert.ok(d.querySelector('#mobile-navigation a[href="/travel-resources#live-flights-map"]'));
+    const shortcuts = d.querySelector('main header nav[aria-label]');
+    const links = [...shortcuts.querySelectorAll('a[href]')];
+    assert.deepEqual(links.map(a => a.getAttribute('href')), expected.map(([id]) => '#' + id));
+    for (const [id, tag, title] of expected) {
+      const sections = d.querySelectorAll('#' + id);
+      assert.equal(sections.length, 1);
+      const heading = d.getElementById(sections[0].getAttribute('aria-labelledby'));
+      assert.ok(sections[0].contains(heading));
+      assert.equal(heading.tagName, tag);
+      assert.equal(heading.textContent, title);
+    }
+    assert.ok([...d.querySelectorAll('main h2, main h3, footer h2')].every(el => el.textContent.trim()));
+    assert.ok(d.querySelector('footer h2'));
+    const faq = d.querySelector('main section[aria-labelledby="travel-faq-title"]');
+    assert.equal(faq.querySelectorAll('details').length, 5);
+    for (const row of faq.querySelectorAll('details')) {
+      assert.match(row.querySelector('summary').textContent, /\?$/);
+      assert.ok(row.querySelector('p').textContent.trim().length > 50);
+    }
+    for (const link of d.querySelectorAll('main a[href^="#"]')) {
+      assert.ok(d.getElementById(link.getAttribute('href').slice(1)), link.outerHTML);
+    }
+  } finally { dom.window.close(); }
+});
+
+test('travel metadata and breadcrumbs share a single canonical page across tool selections', async () => {
+  const canonical = 'https://www.thewandered.com/travel-resources';
+  for (const query of ['', '?map=daintree&airport=JFK&stop=mount-royal']) {
+    const { response, dom } = await page('/travel-resources' + query);
+    try {
+      const d = dom.window.document;
+      assert.equal(response.status, 200);
+      assert.equal(d.querySelectorAll('link[rel="canonical"]').length, 1);
+      assert.equal(d.querySelector('link[rel="canonical"]').href, canonical);
+      assert.equal(d.querySelector('meta[property="og:url"]').content, canonical);
+      assert.equal(d.querySelector('meta[name="robots"]').content, 'index, follow');
+      assert.equal(d.title, 'Travel Tools: Flight Status, Weather & World Map | The Wandered');
+      const description = d.querySelector('meta[name="description"]').content;
+      assert.ok(description.startsWith('Check flight status and airport delays'));
+      for (const [attr, prefix] of [['property', 'og'], ['name', 'twitter']]) {
+        assert.equal(d.querySelector('meta[' + attr + '="' + prefix + ':title"]').content, d.title);
+        assert.equal(d.querySelector('meta[' + attr + '="' + prefix + ':description"]').content, description);
+      }
+      const nodes = [...d.querySelectorAll('script[type="application/ld+json"]')].map(s => JSON.parse(s.textContent));
+      const one = type => {
+        const matches = nodes.filter(n => n['@type'] === type);
+        assert.equal(matches.length, 1, type);
+        return matches[0];
+      };
+      const web = one('WebPage'), trail = one('BreadcrumbList'), places = one('ItemList');
+      assert.equal(web.url, canonical);
+      assert.equal(web['@id'], canonical);
+      assert.equal(web.name, d.title);
+      assert.equal(web.description, description);
+      assert.equal(web.headline, d.querySelector('main h1').textContent);
+      assert.equal(web.inLanguage, d.documentElement.lang);
+      assert.equal(web.breadcrumb['@id'], trail['@id']);
+      assert.equal(web.mentions['@id'], places['@id']);
+      assert.equal(places.name, d.getElementById('map-guides-title').textContent);
+      const nav = d.querySelector('main nav[aria-label="Breadcrumbs"]');
+      assert.equal(nav.querySelector('a').href, 'https://www.thewandered.com/');
+      assert.equal(nav.querySelector('[aria-current="page"]').textContent, 'Travel Resources');
+      assert.deepEqual(trail.itemListElement, [...nav.querySelectorAll('li')].map((item, i) => ({
+        '@type': 'ListItem', position: i + 1, name: item.textContent, item: item.querySelector('a')?.href ?? canonical,
+      })));
+    } finally { dom.window.close(); }
+  }
+});
+
 test('travel resources open New York City with a worldwide search and an embedded Windy map', async () => {
   const { response, dom } = await page('/travel-resources');
   const d = dom.window.document;
@@ -416,7 +499,7 @@ test('travel resources open New York City with a worldwide search and an embedde
   const weather = d.getElementById('global-weather');
   assert.ok(weather);
   assert.equal(weather.getAttribute('aria-labelledby'), weather.querySelector('h2').id);
-  assert.equal(weather.querySelector('h2').textContent, 'Travel Weather Forecasts by Destination');
+  assert.equal(weather.querySelector('h2').textContent, '7-Day Weather Forecast by City');
   assert.match(weather.querySelector('p').textContent, /local to your destination/);
   assert.ok(weather.querySelector('form[role="search"] input[role="combobox"][aria-label]'));
   assert.ok(weather.querySelector('button[type="submit"]'));
@@ -477,7 +560,7 @@ test('world map renders independent city searches and useful New York links befo
     const d = dom.window.document;
     const section = d.getElementById('explore-world-map');
     const heading = section.querySelector('h2');
-    assert.match(heading.textContent, /Explore World Map/);
+    assert.equal(heading.textContent, 'Interactive World Map & Distance Calculator');
     assert.equal(section.getAttribute('aria-labelledby'), heading.id);
     assert.equal(heading.closest('a'), null);
     assert.equal(section.querySelector('iframe'), null);
@@ -524,6 +607,9 @@ test('map guides link to the articles and describe the same six places in struct
       assert.equal(card.querySelector('h4').textContent, guide.label);
       assert.equal(card.querySelectorAll('a[href="' + guide.article + '"]').length, 1);
       assert.equal(card.querySelectorAll('a[href="/travel-resources?map=' + guide.id + '#explore-world-map"]').length, 1);
+      assert.equal(card.querySelector('img').alt, guide.imageAlt);
+      assert.equal(card.querySelector('a[href="' + guide.article + '"]').textContent.trim(), guide.linkText);
+      assert.ok(card.querySelector('a[href*="?map="]').textContent.includes(guide.label));
       const { position, item } = list.itemListElement[index];
       assert.equal(position, index + 1);
       assert.equal(item['@type'], 'Place');

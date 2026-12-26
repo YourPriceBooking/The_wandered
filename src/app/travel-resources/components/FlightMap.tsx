@@ -54,14 +54,15 @@ export default function FlightMap({ selected, setSelected }: {
   return (
     <section id="live-flights-map" aria-labelledby="live-flights-map-title" className={s.flights} ref={section}>
       <div className={s.heading}>
-        <h2 id="live-flights-map-title" className={shared.title}>✈️ Live Flights Map</h2>
+        <h2 id="live-flights-map-title" className={shared.title}>Live Flight Tracker &amp; Airport Delays</h2>
         <a {...flightSource('aircraft_map', selected ? { airport_code: selected.code } : {})}
           href={mapUrl} target="_blank" rel="noopener noreferrer">
           Open ADS-B Exchange in a new tab <span aria-hidden="true">↗</span>
         </a>
       </div>
       <p className={shared.description}>
-        Find an airport worldwide to see nearby aircraft, arrivals and departures. Choose an airline or enter a flight number like AA100 to check its status in a new tab.
+        Search by city, airport or code to see nearby aircraft and open available flight boards and delay reports.
+        For a specific flight, enter a number like AA100 and select the airline to check its status in a new tab.
       </p>
       <div className={s.checks}>
         <div>
