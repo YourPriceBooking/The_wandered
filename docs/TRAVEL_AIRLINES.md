@@ -1,8 +1,23 @@
 # Travel Resources airline search
 
-On `/travel-resources#live-flights-map`, readers can search by airline, country, alias, IATA or ICAO code, or paste a flight like `LO26` or `6E 17`. Selecting a full flight prefills its number. The airport, map position and aircraft data stay independent. A shared code requires an explicit choice of operator.
+On `/travel-resources#live-flights-map`, readers can search by airline, country, alias, IATA or ICAO code, or paste a flight like `LO26` or `6E 17`. Selecting a full flight prefills its number. The airport, map position and aircraft data stay independent. A shared code requires an explicit choice of operator. When a flight-like prefix has no matching carrier code, look for brands such as Fly91 and Jet2 before offering an unlisted flight lookup. Selecting a brand leaves the flight number blank.
 
-The picker searches a local directory after first focus. Only an explicit click or form submission opens a provider in a new tab. There is no flight feed, paid API, new tracking event, or booking lookup. Travelers should confirm the date, route and operating carrier, especially for codeshares. Coverage varies by service, day and operator.
+The picker searches a local directory after first focus. Only an explicit click or form submission opens a provider in a new tab. There is no flight feed, paid API or booking lookup. Travelers should confirm the date, route and operating carrier, especially for codeshares. Coverage varies by service, day and operator.
+
+## Flights analytics
+
+Use the existing GA4 installation. Filter the following events by `tool=flights` to keep them separate from weather. Check the browser data layer locally with external requests blocked. After deployment, verify receipt in the site's GA4 property before relying on counts.
+
+| Event | Trigger | Fields |
+| --- | --- | --- |
+| `article_to_tool` | A matching link in the New York or Montréal guide | `action=guide`, `guide_path`, `airport_code`, fixed `link_url` |
+| `flights_view` | The flight section first enters the viewport | `action=visible`, or `preselected` with the initial `airport_code` |
+| `airport_select` | A reader selects an airport in the picker | `action=manual`, `airport_code` |
+| `airline_select` | A reader selects a carrier | `action=manual` or `flight_number`, `airline_code` |
+| `flight_status_check` | A valid Track flight submission, including Enter | `action=track_flight`, `airline_code`, `provider` |
+| `tool_source_click` | A source link, e.g. arrivals, departures, FAA, route search, official status, airline board or map | `action`, provider hostname and applicable directory code |
+
+A preselection can also come from a bookmark. Use the article event to measure guide clicks and Search Console for organic entries. A status check measures the handoff to the tracker. It cannot tell whether the provider returned a live result. Clearing the picker, typing, invalid submissions and clicks inside external frames emit no custom events. These events omit free text, flight numbers and external destination URLs. Automatic GA4 form and outbound link measurement, if enabled, runs separately.
 
 ## Snapshot reviewed 2026-12-26
 

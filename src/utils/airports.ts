@@ -54,8 +54,8 @@ export function flightLinks(airport: Airport) {
   const { code, board, faa, slug } = airport;
   const lower = code.toLowerCase();
   const stats = 'https://www.flightstats.com/v2/';
-  const delay = faa ? { label: 'Check FAA', url: 'https://www.fly.faa.gov/fly/flyfaa/flyfaaindex?ARPT=' + code + '&p=1' }
-    : board === 'stats' ? { label: 'Check delays', url: stats + 'airport-conditions/' + code } : null;
+  const delay = faa ? { action: 'faa_delays', label: 'Check FAA', url: 'https://www.fly.faa.gov/fly/flyfaa/flyfaaindex?ARPT=' + code + '&p=1' }
+    : board === 'stats' ? { action: 'airport_delays', label: 'Check delays', url: stats + 'airport-conditions/' + code } : null;
   function link(side: string) {
     if (board === 'stats') return stats + 'flight-tracker/' + side + '/' + code;
     if (board === 'fids') return 'https://www.fids.live/' + lower + '/' + side;
@@ -63,11 +63,11 @@ export function flightLinks(airport: Airport) {
   }
   const view = 'https://www.flightview.com/airport/' + code;
   const boards = board === 'view'
-    ? [{ label: 'Flight board', url: view }]
+    ? [{ action: 'flight_board', label: 'Flight board', url: view }]
     : board === 'our'
-      ? [{ label: 'Arrivals', url: 'https://ourairports.com/airports/' + slug + '/flights.html' }]
-      : [{ label: 'Arrivals', url: link('arrivals') }, { label: 'Departures', url: link('departures') }];
-  if (airport.backup) boards.push({ label: 'FlightView', url: view });
+      ? [{ action: 'arrivals', label: 'Arrivals', url: 'https://ourairports.com/airports/' + slug + '/flights.html' }]
+      : [{ action: 'arrivals', label: 'Arrivals', url: link('arrivals') }, { action: 'departures', label: 'Departures', url: link('departures') }];
+  if (airport.backup) boards.push({ action: 'alternate_board', label: 'FlightView', url: view });
   const provider = { stats: 'FlightStats', fids: 'FIDS.live', info: 'AirportInfo', view: 'FlightView', our: 'OurAirports' }[board];
   return { delay, boards, provider };
 }

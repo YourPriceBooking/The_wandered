@@ -1,14 +1,22 @@
 import { sendGAEvent } from '@next/third-parties/google';
+import { flightGuides } from '@/utils/flightGuides';
 import { weatherGuides } from '@/utils/weatherGuides';
 
 // Delegate within the article and forecast link groups. Leave navigation native.
-export function trackWeatherLink(event: React.MouseEvent<HTMLElement>) {
+export function trackTravelLink(event: React.MouseEvent<HTMLElement>) {
   if (event.defaultPrevented || event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
   const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
   if (!link || link.hasAttribute('download')) return;
 
   const { pathname, origin } = window.location;
   const returning = pathname === '/travel-resources';
+  const flight = flightGuides.find(item => pathname === item.article && link.href === origin + item.href);
+  if (flight) {
+    sendGAEvent('event', 'article_to_tool', {
+      tool: 'flights', action: 'guide', guide_path: flight.article, airport_code: flight.airport, link_url: link.href,
+    });
+    return;
+  }
   const guide = weatherGuides.find(item => returning
     ? link.href === origin + item.article
     : pathname === item.article && link.href === origin + item.forecast);

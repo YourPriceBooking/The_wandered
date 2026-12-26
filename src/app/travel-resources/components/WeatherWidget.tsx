@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { stops, windyLinks, forecastDays, defaultTimes, amountLabel, drierTime } from '@/utils/weather';
 import type { Forecast, Day, LocalHour } from '@/utils/weather';
 import type { Place } from '@/utils/weatherCities';
-import { trackWeatherLink } from '@/utils/trackWeatherLink';
+import { trackTravelLink } from '@/utils/trackTravelLink';
 import { weatherGuides } from '@/utils/weatherGuides';
 import CitySearch from './CitySearch';
 import styles from '../Travel-resources.module.scss';
@@ -225,7 +225,7 @@ export default function WeatherWidget({ initialPlace }: { initialPlace: Place })
         loading="lazy"
         referrerPolicy="strict-origin-when-cross-origin"
       />
-      <div className={s.links} onClick={trackWeatherLink} onAuxClick={trackWeatherLink}>
+      <div className={s.links} onClick={trackTravelLink} onAuxClick={trackTravelLink}>
         {guide && <a href={guide.article}>{guide.label}</a>}
         {selected.id === 'big-meadows' &&
           <a href="https://www.nps.gov/shen/planyourvisit/conditions.htm">Road conditions</a>}

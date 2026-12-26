@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { airlineIndex, airlineLinks, flightNumber, routeSearch, searchAirlines, sharedCode, unlistedFlight } from '@/utils/airlines';
 import type { Airline } from '@/utils/airlines';
+import { flightSource, trackFlight } from '@/utils/trackFlights';
 import official from '@/utils/airlineStatus.json';
 import DirectoryPicker from './DirectoryPicker';
 import s from './FlightMap.module.scss';
@@ -17,7 +18,7 @@ const details = (a: Airline) => [a.country, a.iata, a.icao].filter(Boolean).join
 function noMatch(query: string) {
   const flight = unlistedFlight(query);
   return flight ? (
-    <>Airline not listed. <a href={flight.url} target="_blank" rel="noopener noreferrer">
+    <>Airline not listed. <a {...flightSource('unlisted_flight')} href={flight.url} target="_blank" rel="noopener noreferrer">
       Look up {flight.label} <span aria-hidden="true">↗</span>
     </a></>
   ) : 'No matching airline. Try its code or search by route below.';
@@ -32,7 +33,9 @@ export default function AirlinePicker() {
   function choose(item: Airline | null, query: string) {
     setSelected(item);
     setInvalid(false);
-    setValue(item && /[a-z]/i.test(query) ? flightNumber(item, query) : '');
+    const number = item && /[a-z]/i.test(query) ? flightNumber(item, query) : '';
+    setValue(number);
+    if (item) trackFlight('airline_select', number ? 'flight_number' : 'manual', { airline_code: item.code });
   }
 
   return (
@@ -47,7 +50,7 @@ export default function AirlinePicker() {
         <ul className={s.airlines}>
           {shortcuts.map(([name, url]) => (
             <li key={name}>
-              <a href={url} target="_blank" rel="noopener noreferrer" aria-label={name + ' flight status in a new tab'}>
+              <a {...flightSource('airline_shortcut')} href={url} target="_blank" rel="noopener noreferrer" aria-label={name + ' flight status in a new tab'}>
                 {name} <span aria-hidden="true">↗</span>
               </a>
             </li>
@@ -63,7 +66,10 @@ export default function AirlinePicker() {
                 event.preventDefault();
                 setInvalid(true);
                 event.currentTarget.querySelector('input')?.focus();
+                return;
               }
+              trackFlight('flight_status_check', 'track_flight', { airline_code: selected.code },
+                new URL(links.tracker).hostname);
             }}>
             <input id="flight-number" inputMode="numeric" autoComplete="off" spellCheck={false}
               maxLength={16} value={value} placeholder={'e.g. ' + selected.code + ' 123'}
@@ -76,16 +82,18 @@ export default function AirlinePicker() {
               : 'Check the date and route on ' + links.provider + '.'}
           </small>
           <div className={s.alternatives}>
-            {links.airline && <a href={links.airline} target="_blank" rel="noopener noreferrer">
+            {links.airline && <a {...flightSource('official_status', { airline_code: selected.code })}
+              href={links.airline} target="_blank" rel="noopener noreferrer">
               Official flight status <span aria-hidden="true">↗</span>
             </a>}
-            <a href={links.board.url} target="_blank" rel="noopener noreferrer">
+            <a {...flightSource(links.board.url === routeSearch ? 'route_search' : 'airline_board', { airline_code: selected.code })}
+              href={links.board.url} target="_blank" rel="noopener noreferrer">
               {links.board.label} <span aria-hidden="true">↗</span>
             </a>
           </div>
         </div>
       ) : (
-        <a className={s.national} href={routeSearch} target="_blank" rel="noopener noreferrer">
+        <a {...flightSource('route_search')} className={s.national} href={routeSearch} target="_blank" rel="noopener noreferrer">
           Search by route on FlightStats <span aria-hidden="true">↗</span>
         </a>
       )}

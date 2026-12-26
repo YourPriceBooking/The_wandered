@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { flightSource, trackFlight } from '@/utils/trackFlights';
 import type { Airport } from '@/utils/airports';
 import AirlinePicker from './AirlinePicker';
 import AirportPicker from './AirportPicker';
@@ -26,15 +27,34 @@ const airports = [
   ['IAD', 'Washington Dulles'], ['DCA', 'Washington Reagan'],
 ];
 
-export default function FlightMap() {
-  const [selected, choose] = useState<Airport | null>(null);
+export default function FlightMap({ initialAirport }: { initialAirport: Airport | null }) {
+  const [selected, setSelected] = useState(initialAirport);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!section.current || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (initialAirport) trackFlight('flights_view', 'preselected', { airport_code: initialAirport.code });
+      else trackFlight('flights_view', 'visible');
+    });
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, [initialAirport]);
+
+  function choose(item: Airport | null) {
+    setSelected(item);
+    if (item) trackFlight('airport_select', 'manual', { airport_code: item.code });
+  }
+
   const mapUrl = 'https://globe.adsbexchange.com/' +
     (selected ? '?lat=' + selected.lat + '&lon=' + selected.lon + '&zoom=11' : '');
   return (
-    <section id="live-flights-map" aria-labelledby="live-flights-map-title" className={s.flights}>
+    <section id="live-flights-map" aria-labelledby="live-flights-map-title" className={s.flights} ref={section}>
       <div className={s.heading}>
         <h2 id="live-flights-map-title" className={shared.title}>✈️ Live Flights Map</h2>
-        <a href={mapUrl} target="_blank" rel="noopener noreferrer">
+        <a {...flightSource('aircraft_map', selected ? { airport_code: selected.code } : {})}
+          href={mapUrl} target="_blank" rel="noopener noreferrer">
           Open ADS-B Exchange in a new tab <span aria-hidden="true">↗</span>
         </a>
       </div>
@@ -45,7 +65,8 @@ export default function FlightMap() {
         <div>
           <AirportPicker selected={selected} choose={choose}>
             <h3><label htmlFor="flight-airport">U.S. airport delays</label></h3>
-            <form action="https://www.fly.faa.gov/fly/flyfaa/flyfaaindex" method="get" target="_blank" rel="noopener noreferrer">
+            <form action="https://www.fly.faa.gov/fly/flyfaa/flyfaaindex" method="get" target="_blank" rel="noopener noreferrer"
+              onSubmit={() => trackFlight('tool_source_click', 'faa_form', {}, 'www.fly.faa.gov')}>
               <select id="flight-airport" name="ARPT" defaultValue="" required>
                 <option value="" disabled>Choose an airport</option>
                 {airports.map(([code, city]) => (
@@ -56,7 +77,7 @@ export default function FlightMap() {
               <button type="submit">Check FAA <span aria-hidden="true">↗</span></button>
             </form>
           </AirportPicker>
-          <a className={s.national} href="https://nasstatus.faa.gov/" target="_blank" rel="noopener noreferrer">
+          <a {...flightSource('national_delays')} className={s.national} href="https://nasstatus.faa.gov/" target="_blank" rel="noopener noreferrer">
             See U.S. delays on FAA <span aria-hidden="true">↗</span>
           </a>
         </div>

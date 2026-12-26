@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { airportIndex, flightLinks, searchAirports } from '@/utils/airports';
+import { flightSource } from '@/utils/trackFlights';
 import type { Airport } from '@/utils/airports';
 import DirectoryPicker from './DirectoryPicker';
 import s from './FlightMap.module.scss';
@@ -21,14 +22,14 @@ export default function AirportPicker({ selected, choose, children }: {
         selection={selected ? selected.code + ' · ' + (selected.city || selected.name) : ''}
         choose={choose}
       >
-        {children}
+        {selected ? <h3>Airport delays &amp; flight boards</h3> : children}
       </DirectoryPicker>
       {selected && links && (
         <div className={s.selection} role="status">
-          <p><b>{selected.name}</b> · {location(selected)}</p>
+          <p><b>{selected.code} · {selected.name}</b> · {location(selected)}</p>
           <div className={s.actions}>
-            {[...(links.delay ? [links.delay] : []), ...links.boards].map(({ label, url }) =>
-              <a href={url} key={label} target="_blank" rel="noopener noreferrer"
+            {[...(links.delay ? [links.delay] : []), ...links.boards].map(({ action, label, url }) =>
+              <a {...flightSource(action, { airport_code: selected.code })} href={url} key={label} target="_blank" rel="noopener noreferrer"
                 aria-label={label + ' for ' + selected.code + ' in a new tab'}>{label} <span aria-hidden="true">↗</span></a>
             )}
           </div>
