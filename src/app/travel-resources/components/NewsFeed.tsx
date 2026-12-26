@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { newsCategories, newsTitle, type NewsFilter, type TravelStory } from '@/utils/travelNews';
+import { newsCategories, newsTitle, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
 import { newsLink, trackNews } from '@/utils/trackNews';
 import shared from '../Travel-resources.module.scss';
 import s from './NewsFeed.module.scss';
@@ -56,13 +56,58 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
   );
 }
 
-export default function NewsFeed({ stories }: { stories: TravelStory[] }) {
+function NoticeList({ notices }: { notices: OfficialNotice[] }) {
+  return (
+    <ul className={s.notices}>
+      {notices.map(notice => (
+        <li key={notice.id}>
+          <a href={notice.href} {...newTab(notice.title)} {...newsLink(notice, 'official', notice.href)}>
+            <div>
+              <strong>{notice.category}</strong>
+              <span>{notice.publisher}</span>
+              <time dateTime={notice.date}>
+                {notice.updated && 'Updated '}{dateFormat.format(new Date(notice.date))}
+              </time>
+            </div>
+            <span>{notice.title} <span aria-hidden="true">↗︎</span></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OfficialUpdates({ notices, category }: { notices: OfficialNotice[]; category: NewsFilter }) {
+  const remaining = notices.length - 3;
+  return (
+    <section aria-labelledby="official-news-title" className={s.official}>
+      <h3 id="official-news-title">Official updates</h3>
+      <NoticeList notices={notices.slice(0, 3)} />
+      {remaining > 0 && (
+        <details key={category}>
+          <summary onClick={event => {
+            if (!event.currentTarget.closest('details')?.open) trackNews('news_more_official', category);
+          }}>
+            <span>More official updates ({remaining})</span><span>Fewer official updates</span>
+          </summary>
+          <NoticeList notices={notices.slice(3)} />
+        </details>
+      )}
+    </section>
+  );
+}
+
+export default function NewsFeed({ stories, notices }: { stories: TravelStory[]; notices: OfficialNotice[] }) {
   const [category, setCategory] = useState<NewsFilter>('All News');
   const section = useRef<HTMLElement>(null);
   const matches = category === 'All News' ? stories : stories.filter(item => item.category === category);
 
+  const updates = category === 'All News' ? notices : notices.filter(item => item.category === category);
+  const count = matches.length + updates.length;
+  const hasNews = stories.length + notices.length > 0;
+
   useEffect(() => {
-    if (!section.current || !stories.length || !('IntersectionObserver' in window)) return;
+    if (!section.current || !hasNews || !('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
@@ -70,21 +115,21 @@ export default function NewsFeed({ stories }: { stories: TravelStory[] }) {
     });
     observer.observe(section.current);
     return () => observer.disconnect();
-  }, [stories.length]);
+  }, [hasNews]);
 
   return (
     <section id="travel-news-trends" ref={section} aria-labelledby="travel-news-trends-title" className={s.feed}>
       <h2 id="travel-news-trends-title" className={shared.title}>{newsTitle}</h2>
-      {stories.length ? (
+      {hasNews ? (
         <>
           <p className={shared.description}>
-            Plan around route changes, park closures and limited-time deals. Dates refer to the original announcements
-            or updates. Check the linked sources before you travel.
+            Check route changes, park access and travel deals. Dates show when the source published or updated
+            each notice. Open the original announcement for current conditions.
           </p>
           <div className={s.filters} role="group" aria-label="Filter travel news">
             {filters.map(filter => (
               <button type="button" key={filter} aria-pressed={category === filter}
-                disabled={filter !== 'All News' && !stories.some(item => item.category === filter)}
+                disabled={filter !== 'All News' && ![...stories, ...notices].some(item => item.category === filter)}
                 onClick={() => {
                   if (category === filter) return;
                   setCategory(filter);
@@ -95,9 +140,10 @@ export default function NewsFeed({ stories }: { stories: TravelStory[] }) {
             ))}
           </div>
           <div role="status" className={s.status}>
-            {category} · {matches.length} {matches.length === 1 ? 'story' : 'stories'}
+            {category} · {count} {count === 1 ? 'update' : 'updates'}
           </div>
-          <NewsCards stories={matches.slice(0, initialCount)} />
+          {updates.length > 0 && <OfficialUpdates notices={updates} category={category} />}
+          {matches.length > 0 && <NewsCards stories={matches.slice(0, initialCount)} />}
           {matches.length > initialCount && (
             <details key={category}>
               <summary onClick={event => {
