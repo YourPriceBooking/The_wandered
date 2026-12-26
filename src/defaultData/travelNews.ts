@@ -1,8 +1,9 @@
 import type { TravelStory } from '@/utils/travelNews';
 
-// Dates belong to the linked sources. See docs/TRAVEL_NEWS.md for photo rights and review dates.
+// published is the date of first publication on The Wandered. source.date belongs to the announcement. See docs/TRAVEL_NEWS.md for photo rights and review dates.
 export const travelNews: TravelStory[] = [
   {
+    published: '2026-12-26',
     id: 'amtrak-floridian-2027', category: 'Travel Alerts', country: 'United States',
     title: 'Amtrak offers refunds as the Floridian route changes',
     summary: 'If you booked the Floridian for travel on or after March 1, 2027, Amtrak is offering a new reservation or a full refund without a penalty. Check your itinerary before making connections. The Silver Star returns March 2, giving Tampa and Lakeland passengers a direct train to New York again.',
@@ -18,6 +19,7 @@ export const travelNews: TravelStory[] = [
     links: [{ kind: 'map', label: 'Explore New York on the map', href: '/travel-resources?map=new-york#explore-world-map' }],
   },
   {
+    published: '2026-12-26',
     id: 'philadelphia-shannon-2027', category: 'Flights', country: 'Ireland',
     title: 'American adds Philadelphia–Shannon flights for the Ryder Cup',
     summary: 'American Airlines plans daily nonstops from Philadelphia to Shannon from September 9 through October 5, 2027. Flight AA1927 leaves at 8 p.m. and lands in Ireland at 7:35 a.m. the following day. Use the arrival date when reserving a rental car. Return flight AA2027 runs September 10 through October 6.',
@@ -33,6 +35,7 @@ export const travelNews: TravelStory[] = [
     links: [{ kind: 'flights', label: 'Check Philadelphia flights', href: '/travel-resources?airport=PHL#live-flights-map' }],
   },
   {
+    published: '2026-12-26',
     id: 'montreal-igloofete-2027', category: 'Destinations', country: 'Canada',
     title: 'Montréal’s Old Port hosts four free winter Saturdays',
     summary: 'Igloofête brings DJs, warm bagels and giant games to Montréal’s Old Port on January 16, 23 and 30 and February 6, 2027. Admission is free from 1 to 5 p.m. If you have just a weekend in town, spend Saturday morning in Old Montréal and walk down to the waterfront after lunch.',
@@ -45,6 +48,7 @@ export const travelNews: TravelStory[] = [
     links: [{ kind: 'guide', label: '48 hours in Montréal without a car', href: '/canada/48-hours-in-montreal-without-a-car' }],
   },
   {
+    published: '2026-12-26',
     id: 'downeaster-january-2027', category: 'Travel Deals', country: 'United States',
     title: 'Amtrak offers $13 trips from Boston to Maine in January',
     summary: 'A January coach trip on the Downeaster costs $13 one way or $26 round trip between Boston and Brunswick, Maine. Intermediate stops qualify too. Select an adult fare and use code V243 at least three days ahead. Book by January 28 for travel January 1–31, 2027. Trains 686, 692 and 696 are excluded.',
@@ -60,6 +64,7 @@ export const travelNews: TravelStory[] = [
     links: [{ kind: 'source', label: 'See sale terms and book', href: 'https://amtrakdowneaster.com/deals-discounts/deals/january-sale/' }],
   },
   {
+    published: '2026-12-26',
     id: 'shenandoah-road-alerts', category: 'National Parks', country: 'United States',
     title: 'Shenandoah moves Skyline Drive updates off its phone line',
     summary: 'Shenandoah National Park has stopped updating its road information phone line. Before driving to Big Meadows, check the park’s alerts or text SHENALERTS to 888777 for road closures and reopenings. Rain in the valley can turn to ice on Skyline Drive, and crews may need several days to clear the road after a storm.',
@@ -78,6 +83,7 @@ export const travelNews: TravelStory[] = [
     ],
   },
   {
+    published: '2026-12-26',
     id: 'badwater-road-december-2026', category: 'National Parks', country: 'United States',
     title: 'Death Valley reopens the road to Badwater Basin',
     summary: 'Crews reopened the first 17 miles of Badwater Road after December storms brought a shallow lake back to the salt flats. The park’s December 17 report still listed the southern route to Shoshone as closed. Check the current road map before planning a through trip, and park only in designated areas.',
@@ -90,6 +96,7 @@ export const travelNews: TravelStory[] = [
     links: [{ kind: 'source', label: 'Check Death Valley road closures', href: 'https://www.nps.gov/deva/planyourvisit/conditions.htm' }],
   },
   {
+    published: '2026-12-26',
     id: 'seattle-singapore-2027', category: 'Flights', country: 'Singapore',
     title: 'Delta plans daily Seattle–Singapore flights for late 2027',
     summary: 'Delta plans to fly nonstop from Seattle to Singapore in the final three months of 2027, subject to government approval. The airline expects to use an Airbus A350-900 for the daily service. If you plan to continue to Malaysia by train, wait for a confirmed arrival time before booking the next leg.',
@@ -105,6 +112,7 @@ export const travelNews: TravelStory[] = [
     links: [{ kind: 'guide', label: 'Singapore to Malaysia by train', href: '/singapore/singapore-to-malaysia-train-guide' }],
   },
   {
+    published: '2026-12-26',
     id: 'nyc-hotel-week-2027', category: 'Travel Deals', country: 'United States',
     title: 'NYC Hotel Week takes 25% off eligible winter stays',
     summary: 'Participating New York City hotels are offering 25% off their standard room rates for eligible stays from January 2 through February 11, 2027. Search the city’s directory by neighborhood and check your dates with the hotel. Compare the total after taxes and fees with other rates for the same room before booking.',

@@ -65,7 +65,7 @@ export default async function TravelResourcesPage({ searchParams }: {
   searchParams: { stop?: string | string[]; airport?: string | string[]; map?: string | string[] };
 }) {
   const now = new Date();
-  const notices = await readNotices(travelNews, now);
+  const { notices, scan, issues } = await readNotices(travelNews, now);
   const stories = currentNews(travelNews, now);
   const initialAirport = airportFromQuery(searchParams.airport);
   const guide = mapGuides.find(item => item.id === searchParams.map);
@@ -93,7 +93,7 @@ export default async function TravelResourcesPage({ searchParams }: {
         <div className={s.grid}>
           <TravelDashboard initialGuide={guide} key={[initialAirport?.code, initialPlace.id, guide?.id].join('-')}
             initialAirport={initialAirport} initialPlace={initialPlace} cityAirports={cityAirports}>
-            <NewsFeed stories={stories} notices={notices} />
+            <NewsFeed stories={stories} notices={notices} scan={scan} issues={issues} />
           </TravelDashboard>
         </div>
 

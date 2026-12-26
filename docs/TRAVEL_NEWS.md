@@ -1,6 +1,12 @@
-# Travel news on Travel Resources
+# Travel News and the editorial archive
 
 The section at `/travel-resources#travel-news-trends` combines a compact list of official notices with original reporting. Category filters cover both lists. Native disclosures expose all items without JavaScript. The server renders the same notices in the page and the WebPageElement citations. The first three official notices and six authored briefs are visible by default.
+
+## Permanent reports
+
+The Archive link on Travel Resources and the Travel News footer link point to `/travel-news`. Each authored card links to one stable `/travel-news/<id>` report. The archive, the reports, internal links and citation links work without JavaScript. Topic filters change the visible list, keeping one canonical archive URL. Official headlines link directly to their publishers and never generate local pages or sitemap entries.
+
+All published reports, including those retired from Travel Resources, belong to the standard XML sitemap. Unknown and unpublished IDs return HTTP 404 and noindex. The archive includes a CollectionPage and ItemList. Each report includes NewsArticle markup, breadcrumbs, the publication date, an editorial byline and its sources. Tracking parameters resolve to the same clean canonical URL.
 
 ## Automatic official updates
 
@@ -22,19 +28,26 @@ The worker atomically replaces `verified.json`. A missing feed can reuse notices
 
 Inspect `pm2 logs the-wandered-travel-news` and the source counters in the snapshot after deployment. Verify the links, dates and page citations against the report. To stop automatic updates, stop the separate PM2 process. Its snapshot ages out within a day. Remove the shared snapshot if the entire official list must be hidden immediately. The next deployment will start the process again unless the deploy step is removed.
 
+### Verify refreshes after deployment
+
+Inspect `#travel-news-trends` in server HTML. Compare the UTC `data-news-scan` on two requests across a refresh and `data-checked-at` on each official list item. The scan records the start of the most recently saved pass. A cached item can have an older check time. A total outage may leave the scan unchanged. These times are separate from publication dates.
+
+`data-news-issues` lists publisher codes for an unavailable feed (`state-unavailable`), unconfirmed stories (`state-unconfirmed`) or unusable records (`state-invalid`). An empty value means no issues were recorded in that pass. The attribute is absent without valid scan metadata. For details, compare the publisher counters in the server snapshot with the worker log.
+
 ## Update the authored edition
 
-1. Edit `src/defaultData/travelNews.ts`. Use a stable, unique ID and an original 50–80 word brief. Include actionable dates and relevant restrictions. Link the original publisher directly. Mark an explicitly updated page with `source.updated`. The date next to the source belongs to that source.
-2. Set `through` to the last day the item should be shown, inclusive in New York time. Use a conservative cutoff if an event ends during the day. Check terms and dates again before publication. The server checks the range on each request and uses the same selection for HTML and JSON-LD. An already open tab keeps its edition until reload.
+1. Edit `src/defaultData/travelNews.ts`. Keep the lowercase dashed ID stable once published. Set `published` to the first date on The Wandered in New York time. Use an original 50–80 word brief. Include actionable dates and relevant restrictions. Link the original publisher directly. Mark an explicitly updated page with `source.updated`. The date next to the source belongs to that source.
+2. Set `through` to the last day the item should appear in the current feed, inclusive in New York time. Use a conservative cutoff if an event ends during the day. Check terms and dates again before publication. The server checks the range on each request and uses the same selection for HTML and JSON-LD. An already open tab keeps its edition until reload.
 3. Link a related guide, a preset for a travel tool or an official action such as a sale or road report. Tools open in a separate tab so a reader can keep an existing search. Avoid tracking parameters. Check both the page content and the final destination.
-4. Verify image rights. Store an optimized 640 × 320 WebP in `public/travel-news/`, include meaningful alt text and link to the credit. Record licenses below. Remove unused files when retiring entries.
-5. Run `npm run test:server-articles`, `npm run build` and `npm run test:server-articles:http`. Check filters, opening and closing more stories, and navigation with a keyboard and touch. Verify source links without signing in.
+4. Add the matching ID to `src/defaultData/travelNewsTransport.ts` or `src/defaultData/travelNewsPlaces.ts`. Supply a unique description, original reporting in sections that expand on the brief, and any additional primary references. The brief is the opening paragraph.
+5. Verify image rights. Store an optimized 640 × 320 WebP in `public/travel-news/`, include meaningful alt text and link to the credit. Save the matching 1200 × 630 JPEG under `public/travel-news/large/` using the same basename. Record licenses below. Keep both files available after the brief retires.
+6. Run `npm run test:server-articles`, `npm run build` and `npm run test:server-articles:http`. Check filters, opening and closing more stories, and navigation with a keyboard and touch. Verify source links without signing in.
 
-The first review is due by January 2, 2027 for the Badwater Road item. Review changing closures sooner if the park issues a new report. Replenish the original reporting manually. Expiration hides a story and its structured data on the next request. It cannot add a replacement. When both lists are empty, the section offers the flight and weather tools.
+The first review is due by January 2, 2027 for the Badwater Road item. Review changing closures sooner if the park issues a new report. Replenish the original reporting manually. After the cutoff, the brief and its citations leave Travel Resources on the next request. The original report and archive card retain their URLs, dates and archival labels. Retired deals lose direct booking actions. When both lists are empty, the section offers the flight and weather tools.
 
 ## Photo provenance
 
-All eight images are resized crops. Dates on archival transport and park credits distinguish them from current conditions. Original links are also attached to each card.
+The eight card images and corresponding JPEGs are resized crops from the same originals. Dates on archival transport and park credits distinguish them from current conditions. Original links are also attached to each card.
 
 | File | Credit and source | Reuse |
 | --- | --- | --- |
@@ -57,10 +70,13 @@ Inspect GA4 DebugView after deployment. Use `tool = news` to isolate these event
 | --- | --- | --- |
 | news_view | First intersection with the feed | news_category |
 | news_filter | Change the selected category | news_category |
+| news_archive_open | Open the archive from the feed or a story | origin |
+| news_article_open | Open a report from the feed, archive or related section | news_id, news_category, origin |
+| news_archive_filter | Change the archive category | news_category |
 | news_show_more | Expand additional authored stories | news_category |
 | news_more_official | Expand additional official updates | news_category |
 | news_source_click | Open an announcement or official action | news_id, news_category, provider, action set to official for automated notices |
 | news_tool_click | Open a preset | news_id, news_category, action |
 | tool_to_guide | Open a related article | news_id, news_category, action, guide_path |
 
-Photo credits do not count as source clicks. Browser tests can verify local event dispatch. Receipt in the live GA4 property is a separate check.
+Source, guide and tool clicks inside reports include `origin = article`. Photo credits do not count as source clicks. Browser tests can verify local event dispatch. Receipt in the live GA4 property is a separate check.

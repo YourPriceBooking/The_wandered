@@ -2,8 +2,8 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { newsCategories, newsTitle, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
-import { newsLink, trackNews } from '@/utils/trackNews';
+import { archivePath, newsCategories, newsHref, newsTitle, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
+import { newsLink, newsNavigation, trackNews } from '@/utils/trackNews';
 import shared from '../Travel-resources.module.scss';
 import s from './NewsFeed.module.scss';
 
@@ -28,7 +28,7 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
                 <strong>{story.category}</strong>
                 <span>{story.country}</span>
               </div>
-              <h3>{title}</h3>
+              <h3><a href={newsHref(id)} {...newsNavigation('feed', story)}>{title}</a></h3>
               <p>{story.summary}</p>
               <div className={s.links}>
                 {story.links.map(({ href, label, kind }) => (
@@ -60,7 +60,7 @@ function NoticeList({ notices }: { notices: OfficialNotice[] }) {
   return (
     <ul className={s.notices}>
       {notices.map(notice => (
-        <li key={notice.id}>
+        <li key={notice.id} data-checked-at={notice.checkedAt}>
           <a href={notice.href} {...newTab(notice.title)} {...newsLink(notice, 'official', notice.href)}>
             <div>
               <strong>{notice.category}</strong>
@@ -97,7 +97,9 @@ function OfficialUpdates({ notices, category }: { notices: OfficialNotice[]; cat
   );
 }
 
-export default function NewsFeed({ stories, notices }: { stories: TravelStory[]; notices: OfficialNotice[] }) {
+export default function NewsFeed({ stories, notices, scan, issues }: {
+  stories: TravelStory[]; notices: OfficialNotice[]; scan?: string; issues?: string;
+}) {
   const [category, setCategory] = useState<NewsFilter>('All News');
   const section = useRef<HTMLElement>(null);
   const matches = category === 'All News' ? stories : stories.filter(item => item.category === category);
@@ -118,8 +120,11 @@ export default function NewsFeed({ stories, notices }: { stories: TravelStory[];
   }, [hasNews]);
 
   return (
-    <section id="travel-news-trends" ref={section} aria-labelledby="travel-news-trends-title" className={s.feed}>
-      <h2 id="travel-news-trends-title" className={shared.title}>{newsTitle}</h2>
+    <section id="travel-news-trends" data-news-scan={scan} data-news-issues={issues} ref={section} aria-labelledby="travel-news-trends-title" className={s.feed}>
+      <div className={s.heading}>
+        <h2 id="travel-news-trends-title" className={shared.title}>{newsTitle}</h2>
+        <a href={archivePath} {...newsNavigation('feed')}>Travel news archive <span aria-hidden="true">→</span></a>
+      </div>
       {hasNews ? (
         <>
           <p className={shared.description}>

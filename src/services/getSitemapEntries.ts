@@ -5,6 +5,8 @@ import { journalPath, newEpisodesPath } from '@/utils/journalSeo';
 import { collectArticleInventory, canonicalArticleUrl, articleCountries, type ArticleInventory } from '@/services/seo/articleArchive';
 import { readSnapshot, writeSnapshot, type Snapshot } from '@/services/seo/persistentCache';
 import { nycTransportNewUrl, nycTransportOldUrl } from '@/utils/nycTransportArticle';
+import { archivePath, newsArchive, newsHref } from '@/utils/travelNews';
+import { travelNews } from '@/defaultData/travelNews';
 import seed from '@/defaultData/sitemapSnapshot.json';
 
 const TTL = 60 * 60 * 1000;
@@ -26,7 +28,8 @@ function validInventory(value: unknown): value is ArticleInventory {
 export function staticSitemapEntries(): MetadataRoute.Sitemap {
   return [
     ...Object.values(listingCopy).map((copy) => ({ url: `${siteUrl}${copy.path}` })),
-    ...['/private-policy', journalPath, newEpisodesPath, '/travel-resources'].map((path) => ({ url: `${siteUrl}${path}` })),
+    ...['/private-policy', journalPath, newEpisodesPath, '/travel-resources', archivePath].map((path) => ({ url: `${siteUrl}${path}` })),
+    ...newsArchive(travelNews).map(story => ({ url: siteUrl + newsHref(story.id) })),
     ...Object.values(authorsPaths).map((path) => ({ url: `${siteUrl}${path}`, alternates: { languages: authorsAlternates } })),
   ];
 }

@@ -5,6 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
 const { JSDOM } = require('jsdom');
+const loadTs = require('./helpers/load-ts.cjs');
+const { travelNews } = loadTs('src/defaultData/travelNews.ts');
+const { newsArchive } = loadTs('src/utils/travelNews.ts');
+const publishedNews = newsArchive(travelNews);
+const newsHome = 'https://www.thewandered.com/travel-news';
 let server, base, logPath, temp;
 const firstPageCards = { '': 27, ukraine: 27, poland: 27, usa: 15, canada: 9, australia: 0, singapore: 27, 'uncharted-planet': 27 };
 
@@ -356,6 +361,8 @@ test('sitemap is complete, same-origin, deduplicated and retains the verified ar
   const locations = [...dom.window.document.querySelectorAll('url > loc')].map((node) => node.textContent);
   assert.equal(locations.length, Number(response.headers.get('x-sitemap-urls')));
   assert.equal(new Set(locations).size, locations.length);
+  assert.deepEqual(locations.filter(url => url.startsWith(newsHome)).sort(),
+    [newsHome, ...publishedNews.map(story => newsHome + '/' + story.id)].sort());
   for (const path of ['/', '/ukraine','/poland','/usa','/canada','/australia','/singapore','/uncharted-planet','/travel-resources','/authors','/ukraine/authors','/poland/authors',journalArchivePath]) assert.ok(locations.includes('https://www.thewandered.com' + path));
   assert.ok(locations.every((url) => new URL(url).origin === 'https://www.thewandered.com' && !url.includes('wandered-posts')));
   assert.ok(locations.length > 15, 'Must include article archive, not only static pages');
@@ -488,9 +495,7 @@ test('travel metadata and breadcrumbs share a single canonical page across tool 
 });
 
 test('the news feed and its citations share server-rendered content, including the native disclosure', async () => {
-  const load = require('./helpers/load-ts.cjs');
-  const { travelNews } = load('src/defaultData/travelNews.ts');
-  const { currentNews } = load('src/utils/travelNews.ts');
+  const { currentNews } = loadTs('src/utils/travelNews.ts');
   const stories = currentNews(travelNews);
   const { dom } = await page('/travel-resources');
   try {
@@ -502,6 +507,7 @@ test('the news feed and its citations share server-rendered content, including t
       .map(node => JSON.parse(node.textContent)).find(node => node['@type'] === 'WebPage');
     assert.doesNotMatch(d.documentElement.outerHTML, /rss\.bloople\.net|news\.google\.com/);
     assert.equal(feed.querySelector('iframe'), null);
+    assert.ok(feed.querySelector('a[href="/travel-news"]'), 'The archive stays accessible when all briefs expire');
     assert.equal(cards.length, stories.length);
     if (!stories.length) {
       assert.match(feed.textContent, /No current updates/);
@@ -525,7 +531,11 @@ test('the news feed and its citations share server-rendered content, including t
       assert.equal(Boolean(card.closest('details')), i >= 6);
       assert.equal(card.id, 'news-' + story.id);
       assert.equal(item['@id'], canonical + '#' + card.id);
-      assert.equal(item.name, card.querySelector('h3').textContent);
+      const headline = card.querySelector('h3 > a');
+      assert.equal(headline.textContent, story.title);
+      assert.equal(headline.getAttribute('href'), '/travel-news/' + story.id);
+      assert.equal(item.url, newsHome + '/' + story.id);
+      assert.equal(item.name, headline.textContent);
       assert.equal(item.text, card.querySelector('p').textContent);
       assert.equal(item.citation.url, story.source.href);
       assert.equal(card.querySelector('time').dateTime, story.source.date);
@@ -535,12 +545,107 @@ test('the news feed and its citations share server-rendered content, including t
       assert.equal(new URL(item.image).pathname, img.getAttribute('src'));
       const links = [...card.querySelectorAll('a')];
       assert.deepEqual(links.map(a => a.getAttribute('href')),
-        [...story.links.map(link => link.href), story.source.href, story.photo.href]);
+        ['/travel-news/' + story.id, ...story.links.map(link => link.href), story.source.href, story.photo.href]);
       for (const link of links.filter(a => /^(https:\/\/|\/travel-resources)/.test(a.getAttribute('href')))) {
         assert.equal(link.target, '_blank');
         assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'));
       }
     });
+  } finally { dom.window.close(); }
+});
+
+function checkNewsPage(d, canonical, type) {
+  assert.equal(d.querySelectorAll('h1').length, 1);
+  assert.equal(d.querySelectorAll('link[rel="canonical"]').length, 1);
+  assert.equal(d.querySelector('link[rel="canonical"]').href, canonical);
+  assert.ok(!d.querySelector('meta[name="robots"][content*="noindex"]'));
+  assert.equal(d.querySelector('meta[property="og:url"]').content, canonical);
+  assert.equal(d.querySelector('meta[property="og:type"]').content, type);
+  const description = d.querySelector('meta[name="description"]').content;
+  assert.ok(d.title.trim() && description.trim());
+  assert.equal(d.querySelector('meta[property="og:title"]').content, d.title);
+  assert.equal(d.querySelector('meta[property="og:description"]').content, description);
+  assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
+  assert.equal(d.querySelector('meta[name="twitter:image"]').content, d.querySelector('meta[property="og:image"]').content);
+  const { inspectPage } = require('../scripts/lib/seo-release-audit.cjs');
+  assert.deepEqual(inspectPage(d.documentElement.outerHTML, canonical).errors, []);
+  const schemas = [...d.querySelectorAll('script[type="application/ld+json"]')].map(node => JSON.parse(node.textContent));
+  const trail = schemas.find(node => node['@type'] === 'BreadcrumbList').itemListElement;
+  assert.equal(trail.at(-1).item, canonical);
+  assert.ok(trail.some(crumb => crumb.item === newsHome && crumb.name === 'Travel News'));
+  return schemas;
+}
+
+test('Travel News archive links every editorial story in the initial HTML and CollectionPage', async () => {
+  const { response, dom } = await page('/travel-news');
+  try {
+    assert.equal(response.status, 200);
+    const d = dom.window.document;
+    const schemas = checkNewsPage(d, newsHome, 'website');
+    assert.equal(d.querySelector('main h1').textContent, 'Travel News');
+    const links = [...d.querySelectorAll('main a[href^="/travel-news/"]')];
+    assert.deepEqual(links.map(link => link.getAttribute('href')).sort(),
+      Array.from(publishedNews, story => '/travel-news/' + story.id).sort());
+    const collection = schemas.find(node => node['@type'] === 'CollectionPage');
+    assert.equal(collection.url, newsHome);
+    assert.equal(collection.mainEntity['@type'], 'ItemList');
+    const entries = collection.mainEntity.itemListElement;
+    assert.equal(entries.length, publishedNews.length);
+    entries.forEach((entry, i) => {
+      assert.equal(entry.position, i + 1);
+      assert.equal(entry.url ?? entry.item?.url ?? entry.item, new URL(links[i].getAttribute('href'), newsHome).href);
+    });
+  } finally { dom.window.close(); }
+});
+
+for (const story of publishedNews) {
+  test('Travel News story HTML, sources and social image match NewsArticle for ' + story.id, async () => {
+    const { response, dom } = await page('/travel-news/' + story.id);
+    try {
+      assert.equal(response.status, 200);
+      const d = dom.window.document;
+      const canonical = newsHome + '/' + story.id;
+      const schemas = checkNewsPage(d, canonical, 'article');
+      const article = d.querySelector('main article');
+      assert.equal(article.querySelector('h1').textContent, story.title);
+      assert.ok(article.textContent.includes(story.summary));
+      assert.ok([...article.querySelectorAll('time')].some(t => t.dateTime === story.published));
+      assert.equal(article.querySelector('img').alt, story.photo.alt);
+      const links = [...article.querySelectorAll('a[href]')].filter(link => !link.closest('[hidden]'));
+      for (const href of [story.source.href, story.photo.href]) assert.ok(links.some(link => link.href === href), href);
+      const schema = schemas.find(node => node['@type'] === 'NewsArticle');
+      assert.equal(schema.url, canonical);
+      assert.equal(schema.headline, story.title);
+      assert.equal(schema.datePublished, story.published);
+      assert.equal(schema.author['@type'], 'Organization');
+      assert.ok(schema.author.name);
+      const photo = '/travel-news/large/' + path.basename(story.photo.src, '.webp') + '.jpg';
+      assert.ok(Array.isArray(schema.image));
+      assert.equal(schema.image[0], new URL(photo, newsHome).href);
+      assert.equal(d.querySelector('meta[property="og:image"]').content, schema.image[0]);
+      const image = await fetch(base + photo);
+      assert.equal(image.status, 200);
+      assert.match(image.headers.get('content-type'), /^image\/jpeg/);
+      assert.equal(Buffer.from(await image.arrayBuffer()).subarray(0, 3).toString('hex'), 'ffd8ff');
+    } finally { dom.window.close(); }
+  });
+}
+
+test('Travel News query variants stay canonical and unknown slugs return 404 with noindex', async () => {
+  for (const route of ['/travel-news', ...publishedNews.slice(0, 1).map(story => '/travel-news/' + story.id)]) {
+    const { response, dom } = await page(route + '?utm_source=fixture&ref=test');
+    try {
+      assert.equal(response.status, 200);
+      const d = dom.window.document;
+      const canonical = new URL(route, newsHome).href;
+      assert.equal(d.querySelector('link[rel="canonical"]').href, canonical);
+      assert.equal(d.querySelector('meta[property="og:url"]').content, canonical);
+    } finally { dom.window.close(); }
+  }
+  const { response, dom } = await page('/travel-news/fixture-unknown-news-story');
+  try {
+    assert.equal(response.status, 404);
+    assert.ok(dom.window.document.querySelector('meta[name="robots"][content*="noindex"]'));
   } finally { dom.window.close(); }
 });
 
@@ -556,7 +661,13 @@ test('verified notices and their citations appear and expire without a rebuild',
   };
   const items = [notice, notice, { ...notice, url: 'https://untrusted.example/example/' },
     ...[1, 2, 3].map(i => ({ ...notice, title: 'New flight ' + i, url: notice.url + i }))];
-  function write(data) { fs.writeFileSync(file, JSON.stringify({ version: 1, items: data })); }
+  function write(data) {
+    fs.writeFileSync(file, JSON.stringify({
+      version: 1, items: data, generatedAt: notice.checkedAt,
+      sources: [{ id: 'state', unavailable: true, error: 'private error details' }, { id: 'nps', failures: 2 },
+        { id: 'faa', error: 'private error details' }, { id: 'pit', verified: 4 }, { id: 'untrusted', failures: 1 }],
+    }));
+  }
   async function verify(expected) {
     const { dom } = await page('/travel-resources');
     try {
@@ -573,6 +684,10 @@ test('verified notices and their citations appear and expire without a rebuild',
         assert.equal(links[0].target, '_blank');
         assert.ok(links[0].relList.contains('noopener'));
         assert.equal(links[0].querySelector('time').dateTime, today);
+        assert.equal(links[0].closest('li').dataset.checkedAt, notice.checkedAt);
+        assert.equal(feed.dataset.newsScan, notice.checkedAt);
+        assert.equal(feed.dataset.newsIssues, 'state-unavailable nps-unconfirmed faa-invalid');
+        assert.doesNotMatch(d.documentElement.outerHTML, /private error details/);
         assert.ok(links[0].textContent.includes(notice.title));
         assert.equal(cited[0].name, notice.title);
         assert.equal(cited[0].datePublished, today);

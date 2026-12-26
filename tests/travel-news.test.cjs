@@ -101,3 +101,78 @@ test('news analytics count native clicks once without search text, URLs or fligh
   assert.equal(calls[6][2].guide_path, '/usa/guide');
   assert.doesNotMatch(JSON.stringify(calls), /private|https:|airport=|AA1927/);
 });
+
+test('each brief has an independent report, a unique description and a real 1200 × 630 sharing image', () => {
+  const { imageDimensions } = require('../scripts/lib/seo-release-audit.cjs');
+  const { details, heroImage } = load('src/utils/newsArchive.ts');
+  assert.deepEqual(Object.keys(details).sort(), Array.from(travelNews, story => story.id).sort());
+  assert.equal(new Set(Object.values(details).map(report => report.description)).size, travelNews.length);
+  const seen = new Set();
+  for (const story of travelNews) {
+    const { id, published, through, source } = story;
+    assert.equal(new Date(published).toISOString().slice(0, 10), published);
+    assert.ok(source.date <= published && published <= through, id);
+    const { description, sections, references = [] } = details[id];
+    assert.ok(description.trim() && description !== story.summary);
+    assert.ok(sections.length >= 2, id);
+    for (const section of sections) {
+      assert.ok(section.heading.trim() && section.paragraphs.length);
+      for (const paragraph of section.paragraphs) {
+        assert.ok(paragraph.trim() && paragraph !== story.summary && !seen.has(paragraph), id);
+        seen.add(paragraph);
+      }
+    }
+    for (const ref of references) {
+      assert.ok(ref.label.trim());
+      assert.equal(new URL(ref.href).protocol, 'https:');
+    }
+    const hero = heroImage(story);
+    const file = fs.readFileSync(path.join(__dirname, '../public', new URL(hero.url).pathname));
+    assert.deepEqual(imageDimensions(file, hero.type), [1200, 630]);
+  }
+});
+
+test('the archive respects publication in New York and preserves expired stories without exposing unknown slugs', () => {
+  const { newsArchive, newsHref } = load('src/utils/travelNews.ts');
+  const { getReport, reportSchema } = load('src/utils/newsArchive.ts');
+  const story = { ...travelNews[0], published: '2027-01-20', through: '2027-01-21' };
+  const before = new Date('2027-01-20T04:59:59Z');
+  assert.equal(newsArchive([story], before).length, 0);
+  assert.equal(currentNews([story], before).length, 0);
+  assert.equal(newsArchive([story], new Date('2027-01-20T05:00:00Z'))[0].archived, false);
+  const after = new Date('2027-01-22T05:00:00Z');
+  assert.equal(newsArchive([story], after)[0].archived, true);
+  assert.equal(currentNews([story], after).length, 0);
+  for (const bad of ['__proto__', 'toString', 'not-published', '../amtrak-floridian-2027']) assert.equal(getReport(bad, after), undefined);
+  for (const item of travelNews) {
+    const when = new Date(item.through + 'T18:00:00Z');
+    const old = getReport(item.id, new Date(when.getTime() + 86400000));
+    assert.equal(old.story.archived, true);
+    assert.equal(getReport(item.id, when).story.archived, false);
+    assert.ok(old.related.every(entry => entry.id !== item.id));
+    const schema = reportSchema(old);
+    assert.equal(schema.datePublished, item.published);
+    assert.equal(schema.url, new URL(newsHref(item.id), page).href);
+    assert.equal(schema.citation[0].url, item.source.href);
+    assert.equal(schema.citation[0][item.source.updated ? 'dateModified' : 'datePublished'], item.source.date);
+  }
+});
+
+test('archive events distinguish feed, archive and related links with editorial fields only', () => {
+  const calls = [];
+  const { newsNavigation } = load('src/utils/trackNews.ts', {
+    require: () => ({ sendGAEvent: (type, name, fields) => calls.push([name, { ...fields }]) }),
+  });
+  const item = travelNews[0];
+  newsNavigation('feed').onClick({ type: 'click', button: 0 });
+  newsNavigation('feed', item).onClick({ type: 'click', button: 0, defaultPrevented: true });
+  newsNavigation('archive', item).onAuxClick({ type: 'auxclick', button: 2 });
+  newsNavigation('archive', item).onAuxClick({ type: 'auxclick', button: 1 });
+  newsNavigation('related', item).onClick({ type: 'click', button: 0 });
+  const props = { tool: 'news', news_id: item.id, news_category: item.category };
+  assert.deepEqual(calls, [
+    ['news_archive_open', { tool: 'news', origin: 'feed' }],
+    ['news_article_open', { ...props, origin: 'archive' }],
+    ['news_article_open', { ...props, origin: 'related' }],
+  ]);
+});
