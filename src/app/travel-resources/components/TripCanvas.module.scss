@@ -1,0 +1,128 @@
+.slot { position: absolute; inset: 0; }
+
+.frame, .full {
+  isolation: isolate;
+  overflow: hidden;
+  color: #243f33;
+  background: #e9eee6;
+  :focus-visible { outline: 3px solid #aa471c; outline-offset: 2px; }
+}
+.frame {
+  position: relative;
+  height: 100%;
+  border: 1px solid #cbd5ca;
+  border-radius: 12px;
+}
+.full {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  overscroll-behavior: contain;
+}
+.tools, .notice {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    gap: 8px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid #cbd5ca;
+    background: white;
+    box-shadow: 0 2px 7px #152c2021;
+    color: inherit;
+    font: 600 14px/1.3 'Segoe UI', sans-serif;
+    cursor: pointer;
+    &:hover { border-color: currentColor; background: #f6f8f2; }
+  }
+}
+.tools { top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+.notice {
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 4px 4px 4px 14px;
+  font-size: 14px;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 2px 9px #152c2029;
+}
+
+.map {
+  height: 100%;
+  isolation: isolate;
+  &:focus-visible { outline-offset: -3px; }
+  &:global(.leaflet-container) {
+    font-family: inherit;
+    background: #e9eee6;
+    :global(.leaflet-control-zoom) {
+      border: 1px solid #cbd5ca;
+      border-radius: 9px;
+      box-shadow: 0 2px 7px #152c2021;
+      a {
+        width: 42px; height: 42px; line-height: 42px;
+        color: #243f33;
+        font-size: 22px;
+        text-decoration: none;
+        &:first-child { border-radius: 8px 8px 0 0; }
+        &:last-child { border-radius: 0 0 8px 8px; }
+      }
+    }
+    :global(.leaflet-control-attribution) {
+      padding: 3px 6px;
+      padding-bottom: max(3px, env(safe-area-inset-bottom));
+      background: #fffffff2;
+      font-size: 12px;
+      a { color: #214d38; text-decoration: underline; }
+    }
+    :global(.leaflet-popup-content) {
+      font-size: 14px;
+      overflow-wrap: anywhere;
+      margin: 16px 24px 14px 16px;
+      a { display: block; margin-top: 8px; color: #21533c; font-weight: 600; text-decoration: underline; }
+    }
+  }
+}
+
+.map :is(.start, .end, .airport) {
+  display: grid;
+  place-items: center;
+  font: 700 16px/1 'Segoe UI', sans-serif;
+  background: #243f33;
+  color: white;
+  border: 3px solid white;
+  border-radius: 100%;
+  box-shadow: 0 2px 8px #17261b59;
+}
+.start, .end {
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: -6px;
+    width: 11px;
+    height: 11px;
+    border: solid white;
+    border-width: 0 3px 3px 0;
+    background: inherit;
+    transform: rotate(45deg);
+    box-shadow: 2px 2px 3px #17261b21;
+  }
+}
+.map .end { background: #ae4219; }
+.map .airport {
+  background: white;
+  color: #243f33;
+  font-size: 12px;
+  border: 1px solid #667c6d;
+  border-radius: 20px;
+  span::before { content: '✈︎'; margin-right: 3px; font-size: 14px; }
+}

@@ -29,6 +29,13 @@ export function windyLinks(place: Place, metric: boolean) {
   };
 }
 
+export function conditions(symbol: string) {
+  const code = symbol.split('_')[0].replace(/^lights(sleet|snow)/, 'light$1');
+  if (!code) return '';
+  const parts = code.replace(/(light|heavy|partly|clear|fair|sky|rain|snow|sleet|showers|and|thunder)/g, ' $1 ').trim().replace(/ +/g, ' ');
+  return parts[0].toUpperCase() + parts.slice(1);
+}
+
 export type Hour = {
   time: string;
   temp: number;

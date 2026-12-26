@@ -5,7 +5,16 @@ import s from './Weather.module.scss';
 
 type SearchState = 'idle' | 'loading' | 'done' | 'failed';
 
-export default function CitySearch({ choose }: { choose: (city: Place) => void }) {
+type SearchProps = {
+  choose: (city: Place) => void;
+  field?: 'from' | 'to';
+  selection?: string;
+};
+
+export default function CitySearch({ choose, field, selection }: SearchProps) {
+  const id = field ? 'map-' + field : 'weather';
+  const label = field ? field === 'from' ? 'From city' : 'To city' : 'Search for a city';
+  const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [state, setState] = useState<SearchState>('idle');
@@ -48,19 +57,24 @@ export default function CitySearch({ choose }: { choose: (city: Place) => void }
 
   const open = state !== 'idle';
   return (
-    <form role="search" aria-label="Destination weather" className={s.search}
-      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) search(''); }}
+    <form role="search" aria-label={field ? label : 'Destination weather'} className={s.search}
+      onBlur={e => {
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        search('');
+        setEditing(false);
+        if (field) setText('');
+      }}
       onSubmit={e => {
         e.preventDefault();
         if (items.length) select(items[Math.max(active, 0)]);
         else if (!query) { search(text.trim()); input.current?.focus(); }
       }}>
-      <input ref={input} role="combobox" type="search" aria-label="Search for a city"
-        placeholder="City, e.g. Paris, TX" autoComplete="off" spellCheck="false"
-        aria-autocomplete="list" aria-expanded={open} aria-controls="weather-places"
-        aria-activedescendant={active < 0 ? undefined : 'weather-place-' + active}
-        value={text} maxLength={96} required
-        onFocus={() => { if (!open && text.trim().length >= 2) search(text.trim()); }}
+      <input ref={input} role="combobox" type="search" aria-label={label}
+        placeholder={field === 'to' ? 'Add a city to compare' : 'City, e.g. Paris, TX'} autoComplete="off" spellCheck="false"
+        aria-autocomplete="list" aria-expanded={open} aria-controls={id + '-places'}
+        aria-activedescendant={active < 0 ? undefined : id + '-place-' + active}
+        value={field && !editing ? selection ?? '' : text} maxLength={96} required
+        onFocus={() => { setEditing(true); if (!open && text.trim().length >= 2) search(text.trim()); }}
         onChange={e => {
           const value = e.currentTarget.value;
           setText(value);
@@ -71,7 +85,12 @@ export default function CitySearch({ choose }: { choose: (city: Place) => void }
         }}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing) return;
-          if (event.key === 'Escape') { event.preventDefault(); search(''); }
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            search('');
+            if (field) input.current?.blur();
+            return;
+          }
           if (!items.length || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
           event.preventDefault();
           const next = event.key === 'ArrowDown' ? (active + 1) % items.length
@@ -80,16 +99,16 @@ export default function CitySearch({ choose }: { choose: (city: Place) => void }
           list.current?.children[next]?.scrollIntoView({ block: 'nearest' });
         }}
       />
-      <button type="submit">Search</button>
+      {!field && <button type="submit">Search</button>}
       <div hidden={!open} className={s.results}>
         <div role="status">
           {state === 'loading' && <p>Searching cities…</p>}
           {state === 'failed' && <p>City search is unavailable. Try again or use the map below.</p>}
           {state === 'done' && !items.length && <p>No matches. Check the spelling or try a nearby city.</p>}
         </div>
-        <ul ref={list} id="weather-places" role="listbox" aria-label="Matching cities">
+        <ul ref={list} id={id + '-places'} role="listbox" aria-label="Matching cities">
           {items.map((city, i) => (
-            <li key={city.id} role="option" id={'weather-place-' + i} aria-selected={active === i}
+            <li key={city.id} role="option" id={id + '-place-' + i} aria-selected={active === i}
               onMouseDown={e => e.preventDefault()} onClick={() => select(city)}>
               <b>{city.name}</b> <span>{[city.region, city.country].filter(Boolean).join(', ')}</span>
             </li>
