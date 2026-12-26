@@ -75,6 +75,10 @@ export const footerLinkData = [
 				src: '/travel-resources',
 			},
 			{
+				name: 'Travel News',
+				src: '/travel-news',
+			},
+			{
 				name: 'Uncharted Planet',
 				src: '/uncharted-planet',
 			},

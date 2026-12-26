@@ -14,7 +14,7 @@ export function canonicalArticleUrl(value: unknown, country: string): string | u
     const segments = url.pathname.replace(/\/$/, '').split('/').filter(Boolean);
     if (country === 'home' ? segments.length !== 1 : segments.length !== 2 || segments[0] !== country) return undefined;
     const slug = segments[segments.length - 1];
-    const reserved = ['authors', 'private-policy', 'travel-resources', 'wandered-posts', 'daily-journal-of-your-price-booking-service-history', ...articleCountries];
+    const reserved = ['authors', 'private-policy', 'travel-resources', 'travel-news', 'wandered-posts', 'daily-journal-of-your-price-booking-service-history', ...articleCountries];
     if (country === 'home' && reserved.includes(slug)) return undefined;
     return articleCanonical(country, slug);
   } catch { return undefined; }

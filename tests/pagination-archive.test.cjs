@@ -116,6 +116,8 @@ function sitemapService(collect, fallback) {
   return load('src/services/getSitemapEntries.ts', { require: (id) => {
     if (id === '@/defaultData/authorsSeo') return { authorsPaths: { en: '/authors', uk: '/ukraine/authors', pl: '/poland/authors' }, authorsAlternates: {} };
     if (id === '@/utils/seoMetadata') return seo;
+    if (id === '@/utils/travelNews') return load('src/utils/travelNews.ts');
+    if (id === '@/defaultData/travelNews') return load('src/defaultData/travelNews.ts');
     if (id === '@/utils/journalSeo') return load('src/utils/journalSeo.ts');
     if (id === '@/utils/nycTransportArticle') return load('src/utils/nycTransportArticle.ts');
     if (id === '@/services/seo/articleArchive') return { collectArticleInventory: collect, canonicalArticleUrl: real.canonicalArticleUrl, articleCountries: countries };
@@ -130,7 +132,12 @@ test('failed sitemap refresh retains the complete seed and backs off, while no s
   const seed = { version: 1, generatedAt: '2000-01-01T00:00:00Z', data };
   const source = sitemapService(async () => { calls++; throw new Error('503'); }, seed);
   assert.equal((await source.getSitemapSnapshot()).data.entries.length, 1);
-  assert.equal((await source.default()).length, 16);
+  const entries = await source.default();
+  const { newsArchive } = load('src/utils/travelNews.ts');
+  const { travelNews } = load('src/defaultData/travelNews.ts');
+  assert.equal(entries.length, 17 + newsArchive(travelNews).length);
+  assert.ok(entries.some(item => item.url === 'https://www.thewandered.com/travel-news'));
+  assert.ok(entries.some(item => item.url === data.entries[0].url));
   assert.equal(calls, 1);
   const cold = sitemapService(async () => { throw new Error('503'); });
   await assert.rejects(cold.default(), /503/);

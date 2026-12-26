@@ -1,0 +1,70 @@
+import { travelNews } from '@/defaultData/travelNews';
+import { placeDetails } from '@/defaultData/travelNewsPlaces';
+import { transportDetails } from '@/defaultData/travelNewsTransport';
+import { archivePath, newsArchive, newsHref, type TravelStory } from '@/utils/travelNews';
+import { siteUrl } from '@/utils/articleUrl';
+import { publisher } from '@/utils/structuredData';
+
+type Details = {
+  description: string;
+  sections: { heading: string; paragraphs: string[] }[];
+  references?: { label: string; href: string }[];
+};
+
+// Only the server reads the full articles. The feed and sitemap use the brief inventory.
+export const details: Record<string, Details> = { ...placeDetails, ...transportDetails };
+export const editorialUrl = '/authors#editorial-information';
+export const archiveUrl = siteUrl + archivePath;
+export const archiveTitle = 'Travel News Archive | Flights, Deals & Parks | The Wandered';
+export const archiveDescription = 'Browse travel news on flights, train fares, park access and hotel deals. Find dates, practical trip advice and direct links to official announcements.';
+export const updatesPath = '/travel-resources#travel-news-trends';
+export const newsDate = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+
+export function heroImage({ photo }: TravelStory) {
+  const path = photo.src.replace('/travel-news/', '/travel-news/large/').replace(/\.webp$/, '.jpg');
+  return { url: siteUrl + path, alt: photo.alt, width: 1200, height: 630, type: 'image/jpeg' };
+}
+
+export function getReport(slug: string, now = new Date()) {
+  const edition = newsArchive(travelNews, now);
+  const story = edition.find(entry => entry.id === slug);
+  if (!story) return;
+  const score = (item: (typeof edition)[number]) => Number(!item.archived) * 4 +
+    Number(item.category === story.category) * 2 + Number(item.country === story.country);
+  const related = edition.filter(item => item.id !== slug).sort((a, b) => score(b) - score(a)).slice(0, 3);
+  return { story, related, ...details[story.id] };
+}
+
+export function archiveSchema(stories: TravelStory[]) {
+  return {
+    '@context': 'https://schema.org', '@type': 'CollectionPage', '@id': archiveUrl,
+    name: 'Travel News', description: archiveDescription, url: archiveUrl, inLanguage: 'en', publisher,
+    isPartOf: { '@id': siteUrl + '/#website' },
+    mainEntity: {
+      '@type': 'ItemList', numberOfItems: stories.length,
+      itemListElement: stories.map((story, i) => ({
+        '@type': 'ListItem', position: i + 1, name: story.title, url: siteUrl + newsHref(story.id),
+      })),
+    },
+  };
+}
+
+export function reportSchema({ story, description, references = [] }: NonNullable<ReturnType<typeof getReport>>) {
+  const url = siteUrl + newsHref(story.id);
+  const source = story.source;
+  return {
+    '@context': 'https://schema.org', '@type': 'NewsArticle', '@id': url + '#article',
+    url, headline: story.title, description, image: [heroImage(story).url],
+    articleSection: story.category, inLanguage: 'en', datePublished: story.published,
+    author: { '@type': 'Organization', name: 'The Wandered', url: siteUrl + editorialUrl }, publisher,
+    isPartOf: { '@type': 'CollectionPage', '@id': archiveUrl },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    citation: [
+      {
+        '@type': 'CreativeWork', url: source.href, publisher: { '@type': 'Organization', name: source.name },
+        [source.updated ? 'dateModified' : 'datePublished']: source.date,
+      },
+      ...references.map(ref => ({ '@type': 'CreativeWork', name: ref.label, url: ref.href })),
+    ],
+  };
+}

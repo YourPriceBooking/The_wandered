@@ -8,6 +8,7 @@ export type OfficialNotice = {
   publisher: string;
   date: string;
   updated: boolean;
+  checkedAt: string;
   href: string;
 };
 export type NewsLink = {
@@ -16,7 +17,11 @@ export type NewsLink = {
   href: string;
 };
 
+export const archivePath = '/travel-news';
+export const newsHref = (id: string) => archivePath + '/' + id;
+
 export type TravelStory = {
+  published: string;
   id: string;
   category: typeof newsCategories[number];
   country: string;
@@ -30,9 +35,17 @@ export type TravelStory = {
 
 // Compute once on the server. A reader's time zone cannot change the selection at hydration.
 const easternDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' });
+// Keep published reports discoverable after the deadline for the time-sensitive feed.
+export function newsArchive(stories: TravelStory[], now = new Date()) {
+  const today = easternDate.format(now);
+  return stories.filter(story => story.published <= today && story.source.date <= today)
+    .sort((a, b) => b.published.localeCompare(a.published) || b.source.date.localeCompare(a.source.date))
+    .map(story => ({ ...story, archived: story.through < today }));
+}
+
 export function currentNews(stories: TravelStory[], now = new Date()) {
   const today = easternDate.format(now);
-  return stories.filter(story => story.source.date <= today && today <= story.through)
+  return stories.filter(story => story.published <= today && story.source.date <= today && today <= story.through)
     .sort((a, b) => b.source.date.localeCompare(a.source.date));
 }
 
@@ -47,7 +60,7 @@ export function newsSection(stories: TravelStory[], pageUrl: string, notices: Of
     })) }),
     hasPart: stories.map(({ id, title, summary, category, photo, source }) => ({
       '@type': 'CreativeWork', '@id': pageUrl + '#news-' + id,
-      name: title, text: summary, genre: category, inLanguage: 'en',
+      url: new URL(newsHref(id), pageUrl).href, name: title, text: summary, genre: category, inLanguage: 'en',
       image: new URL(photo.src, pageUrl).href,
       citation: {
         '@type': 'CreativeWork', url: source.href, publisher: { '@type': 'Organization', name: source.name },

@@ -31,6 +31,15 @@
   details[open] summary::after { content: '−'; }
 }
 
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 20px;
+  a { padding: 12px 0; color: var(--rust); font-size: 15px; font-weight: 600; }
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -84,6 +93,8 @@
   }
   img { display: block; width: 100%; height: auto; aspect-ratio: 2; background: #eef2eb; }
   h3 { margin: 10px 0 8px; font: bold 21px/1.2 Georgia, serif; text-wrap: pretty; }
+  h3 a { text-decoration-color: #bcc9c0; text-decoration-thickness: 1px; }
+  h3 a:hover { text-decoration-color: currentColor; }
   p { color: #293830; font-size: 15px; line-height: 1.5; margin-bottom: 8px; }
   footer {
     border-top: 1px solid var(--line);
