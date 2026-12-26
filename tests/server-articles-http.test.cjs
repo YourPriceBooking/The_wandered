@@ -18,7 +18,7 @@ before(async () => {
   base = `http://127.0.0.1:${port}`;
   const log = fs.openSync(path.join(temp, 'server.log'), 'w');
   server = spawn(process.execPath, ['--require', path.join(__dirname, 'fixtures/seo-api.cjs'), 'node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    cwd: path.join(__dirname, '..'), env: { ...process.env, ARTICLE_FIXTURE_LOG: logPath, SEO_FIXTURE_AUTHOR_DIRECTORY: '1', SEO_CACHE_DIRECTORY: path.join(temp, 'cache') }, stdio: ['ignore', log, log],
+    cwd: path.join(__dirname, '..'), env: { ...process.env, ARTICLE_FIXTURE_LOG: logPath, SEO_FIXTURE_AUTHOR_DIRECTORY: '1', SEO_CACHE_DIRECTORY: path.join(temp, 'cache'), TRAVEL_NEWS_DIRECTORY: path.join(temp, 'news') }, stdio: ['ignore', log, log],
   });
   fs.closeSync(log);
   for (let attempt = 0; attempt < 80; attempt++) {
@@ -542,6 +542,52 @@ test('the news feed and its citations share server-rendered content, including t
       }
     });
   } finally { dom.window.close(); }
+});
+
+test('verified notices and their citations appear and expire without a rebuild', async () => {
+  const dir = path.join(temp, 'news');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'verified.json');
+  const now = new Date();
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(now);
+  const notice = {
+    title: 'New flights to Montréal', publisher: 'pit', date: today, checkedAt: now.toISOString(),
+    category: 'Flights', url: 'https://blueskypit.com/fixture-nonstop/',
+  };
+  const items = [notice, notice, { ...notice, url: 'https://untrusted.example/example/' },
+    ...[1, 2, 3].map(i => ({ ...notice, title: 'New flight ' + i, url: notice.url + i }))];
+  function write(data) { fs.writeFileSync(file, JSON.stringify({ version: 1, items: data })); }
+  async function verify(expected) {
+    const { dom } = await page('/travel-resources');
+    try {
+      const d = dom.window.document;
+      const feed = d.querySelector('#travel-news-trends');
+      const links = [...feed.querySelectorAll('section[aria-labelledby="official-news-title"] li a')];
+      const web = [...d.querySelectorAll('script[type="application/ld+json"]')]
+        .map(node => JSON.parse(node.textContent)).find(node => node['@type'] === 'WebPage');
+      const cited = web.hasPart?.citation || [];
+      assert.equal(links.length, expected);
+      assert.deepEqual(cited.map(item => item.url), links.map(link => link.href));
+      assert.doesNotMatch(feed.outerHTML, /untrusted\.example/);
+      if (expected) {
+        assert.equal(links[0].target, '_blank');
+        assert.ok(links[0].relList.contains('noopener'));
+        assert.equal(links[0].querySelector('time').dateTime, today);
+        assert.ok(links[0].textContent.includes(notice.title));
+        assert.equal(cited[0].name, notice.title);
+        assert.equal(cited[0].datePublished, today);
+        assert.ok(links[3].closest('details'));
+      } else assert.equal(feed.querySelector('#official-news-title'), null);
+    } finally { dom.window.close(); }
+  }
+  try {
+    write(items);
+    await verify(4);
+    write([{ ...notice, checkedAt: new Date(now.getTime() - 86400000).toISOString() }]);
+    await verify(0);
+    fs.writeFileSync(file, 'broken');
+    await verify(0);
+  } finally { fs.rmSync(file, { force: true }); }
 });
 
 test('travel resources open New York City with a worldwide search and an embedded Windy map', async () => {

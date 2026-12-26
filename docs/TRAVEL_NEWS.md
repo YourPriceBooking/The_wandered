@@ -1,8 +1,28 @@
 # Travel news on Travel Resources
 
-The first edition is curated in English for U.S. travelers. It lives at `/travel-resources#travel-news-trends`. No feed request, API key or scheduled job is involved. The six newest items appear first. A native disclosure exposes the remaining items even without JavaScript. Category buttons filter the entire edition.
+The section at `/travel-resources#travel-news-trends` combines a compact list of official notices with original reporting. Category filters cover both lists. Native disclosures expose all items without JavaScript. The server renders the same notices in the page and the WebPageElement citations. The first three official notices and six authored briefs are visible by default.
 
-## Update the edition
+## Automatic official updates
+
+The worker collects dated headlines from the publishers in `src/defaultData/newsPublishers.json`. They include the U.S. State Department, the National Park Service, the U.S. Department of the Interior, the FAA, Hawaiʻi DLNR, the PIT, MIA and TPA airports, Capitol Corridor and NNEPRA. This is a selected set of public sources for U.S. travelers. Google News, paid services, generated summaries and third-party images are outside this pipeline.
+
+- Read the official RSS, park release index or Interior press listing. Retain the headline, publisher ID, date, category, checked URL and verification time. Each link and redirect must stay on that source’s HTTPS origin. Limit requests to 2 MiB, three redirects and a 22-second timeout. Source requests are spaced apart.
+- Check the five newest eligible items per publisher against the original announcement. Require a matching heading and date or timestamp. For travel advisories, match the destination, level and issue date. An updated advisory does not necessarily indicate a change in risk. The list is a record of recent announcements. Readers should open the linked source for current conditions and booking terms.
+- Reject future, malformed and unrelated records. Show transient events such as ground stops for up to two calendar days, select sales and events for seven and other announcements for fourteen. The window uses New York dates. A headline cannot guarantee a reported condition is still in effect.
+- Deduplicate normalized titles, URLs and long syndication slugs. Published briefs take priority when a source link or heading matches. No automatic news article pages are created.
+- Render as plain text with a direct link to the original. An edition with no active official notices falls back to the editorial feed. If the hand-written edition expires, official notices keep working on their own.
+
+### Running the worker
+
+Run `npm run news:refresh` for a single pass. Run `node scripts/refresh-travel-news.cjs --watch` for continuous refreshes. This requires no API credentials. Use `npm run test:server-articles` for offline source, selection and failure tests. Test HTTP routes with a production build and `npm run test:server-articles:http`.
+
+The deployment links `.cache/travel-news` to the shared news directory and starts one `the-wandered-travel-news` PM2 process from `travel-news.config.js`. A refresh runs on startup and six hours after each completed pass. A source failure shortens the next interval to one hour. The public page only reads the local snapshot. The first installation can show the editorial edition while the first pass runs.
+
+The worker atomically replaces `verified.json`. A missing feed can reuse notices for less than 24 hours from their last verification. A healthy feed can withdraw notices. An article that fails confirmation is excluded. A total outage leaves the previous file intact, and server-side expiry still applies. Set `TRAVEL_NEWS_DIRECTORY` for both processes when using another data directory.
+
+Inspect `pm2 logs the-wandered-travel-news` and the source counters in the snapshot after deployment. Verify the links, dates and page citations against the report. To stop automatic updates, stop the separate PM2 process. Its snapshot ages out within a day. Remove the shared snapshot if the entire official list must be hidden immediately. The next deployment will start the process again unless the deploy step is removed.
+
+## Update the authored edition
 
 1. Edit `src/defaultData/travelNews.ts`. Use a stable, unique ID and an original 50–80 word brief. Include actionable dates and relevant restrictions. Link the original publisher directly. Mark an explicitly updated page with `source.updated`. The date next to the source belongs to that source.
 2. Set `through` to the last day the item should be shown, inclusive in New York time. Use a conservative cutoff if an event ends during the day. Check terms and dates again before publication. The server checks the range on each request and uses the same selection for HTML and JSON-LD. An already open tab keeps its edition until reload.
@@ -10,7 +30,7 @@ The first edition is curated in English for U.S. travelers. It lives at `/travel
 4. Verify image rights. Store an optimized 640 × 320 WebP in `public/travel-news/`, include meaningful alt text and link to the credit. Record licenses below. Remove unused files when retiring entries.
 5. Run `npm run test:server-articles`, `npm run build` and `npm run test:server-articles:http`. Check filters, opening and closing more stories, and navigation with a keyboard and touch. Verify source links without signing in.
 
-The first review is due by January 2, 2027 for the Badwater Road item. Review changing closures sooner if the park issues a new report. Replenish the feed manually. Expiration hides a story and its structured data on the next request. It cannot add a replacement. Empty categories are disabled and an empty feed offers the flight and weather tools.
+The first review is due by January 2, 2027 for the Badwater Road item. Review changing closures sooner if the park issues a new report. Replenish the original reporting manually. Expiration hides a story and its structured data on the next request. It cannot add a replacement. When both lists are empty, the section offers the flight and weather tools.
 
 ## Photo provenance
 
@@ -37,8 +57,9 @@ Inspect GA4 DebugView after deployment. Use `tool = news` to isolate these event
 | --- | --- | --- |
 | news_view | First intersection with the feed | news_category |
 | news_filter | Change the selected category | news_category |
-| news_show_more | Expand the additional stories | news_category |
-| news_source_click | Open an announcement or official action | news_id, news_category, provider |
+| news_show_more | Expand additional authored stories | news_category |
+| news_more_official | Expand additional official updates | news_category |
+| news_source_click | Open an announcement or official action | news_id, news_category, provider, action set to official for automated notices |
 | news_tool_click | Open a preset | news_id, news_category, action |
 | tool_to_guide | Open a related article | news_id, news_category, action, guide_path |
 

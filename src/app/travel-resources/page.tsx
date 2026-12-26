@@ -1,4 +1,5 @@
 import 'leaflet/dist/leaflet.css';
+import { readNotices } from '@/services/officialNews';
 import { travelNews } from '@/defaultData/travelNews';
 import { currentNews, newsSection } from '@/utils/travelNews';
 import airportRows from '../../../public/data/airports-v1.json';
@@ -60,10 +61,12 @@ function airportFromQuery(value?: string | string[]) {
   return airports.find(entry => entry.code === code) ?? null;
 }
 
-export default function TravelResourcesPage({ searchParams }: {
+export default async function TravelResourcesPage({ searchParams }: {
   searchParams: { stop?: string | string[]; airport?: string | string[]; map?: string | string[] };
 }) {
-  const stories = currentNews(travelNews);
+  const now = new Date();
+  const notices = await readNotices(travelNews, now);
+  const stories = currentNews(travelNews, now);
   const initialAirport = airportFromQuery(searchParams.airport);
   const guide = mapGuides.find(item => item.id === searchParams.map);
   const mapPlace = guide?.place ?? defaultCity;
@@ -90,12 +93,12 @@ export default function TravelResourcesPage({ searchParams }: {
         <div className={s.grid}>
           <TravelDashboard initialGuide={guide} key={[initialAirport?.code, initialPlace.id, guide?.id].join('-')}
             initialAirport={initialAirport} initialPlace={initialPlace} cityAirports={cityAirports}>
-            <NewsFeed stories={stories} />
+            <NewsFeed stories={stories} notices={notices} />
           </TravelDashboard>
         </div>
 
         <TravelFaq />
-        <StructuredData value={{ ...webPage, hasPart: newsSection(stories, pageUrl) }} />
+        <StructuredData value={{ ...webPage, hasPart: newsSection(stories, pageUrl, notices) }} />
         <StructuredData value={trail} />
         <StructuredData value={places} />
         <p className={s.footer}>

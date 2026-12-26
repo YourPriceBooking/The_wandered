@@ -1,6 +1,15 @@
 export const newsTitle = 'Latest Travel News & Updates';
 export const newsCategories = ['Flights', 'Travel Alerts', 'Destinations', 'National Parks', 'Travel Deals'] as const;
 export type NewsFilter = 'All News' | typeof newsCategories[number];
+export type OfficialNotice = {
+  id: string;
+  category: typeof newsCategories[number];
+  title: string;
+  publisher: string;
+  date: string;
+  updated: boolean;
+  href: string;
+};
 export type NewsLink = {
   kind: 'guide' | 'flights' | 'weather' | 'map' | 'source';
   label: string;
@@ -27,10 +36,15 @@ export function currentNews(stories: TravelStory[], now = new Date()) {
     .sort((a, b) => b.source.date.localeCompare(a.source.date));
 }
 
-export function newsSection(stories: TravelStory[], pageUrl: string) {
-  if (!stories.length) return undefined;
+export function newsSection(stories: TravelStory[], pageUrl: string, notices: OfficialNotice[] = []) {
+  if (!stories.length && !notices.length) return undefined;
   return {
     '@type': 'WebPageElement', '@id': pageUrl + '#travel-news-trends', name: newsTitle,
+    ...(notices.length > 0 && { citation: notices.map(notice => ({
+      '@type': 'CreativeWork', name: notice.title, url: notice.href,
+      publisher: { '@type': 'Organization', name: notice.publisher },
+      [notice.updated ? 'dateModified' : 'datePublished']: notice.date,
+    })) }),
     hasPart: stories.map(({ id, title, summary, category, photo, source }) => ({
       '@type': 'CreativeWork', '@id': pageUrl + '#news-' + id,
       name: title, text: summary, genre: category, inLanguage: 'en',

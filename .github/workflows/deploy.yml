@@ -64,6 +64,10 @@ jobs:
               exit 1
             fi
 
+            # Share the last verified notices across releases.
+            mkdir -p "$SHARED_DIR/travel-news" .cache
+            ln -s "$SHARED_DIR/travel-news" .cache/travel-news
+
             echo "🔗 Linking ENV..."
             ln -sfn "$SHARED_DIR/.env.production" .env.production
 
@@ -89,6 +93,7 @@ jobs:
 
             echo "🔄 Restarting PM2..."
             pm2 startOrRestart "$ECOSYSTEM"
+            pm2 startOrRestart "$CURRENT_LINK/travel-news.config.js"
             pm2 save
 
             echo "🧹 Cleaning old releases (keeping last 2)..."
