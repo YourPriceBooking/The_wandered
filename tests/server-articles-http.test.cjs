@@ -240,6 +240,12 @@ for (const url of staticPages) {
       assert.deepEqual(person.sameAs, ['https://x.com/Liza__Nikitenko']);
       assert.ok(main.querySelector('aside[aria-labelledby="behind-the-stories"] p').textContent);
       assert.ok(main.querySelector('#editorial-information'));
+      const policy = main.querySelector('#travel-news-policy');
+      assert.equal(policy.textContent, url.startsWith('/ukraine') ? 'Як ми готуємо Travel News'
+        : url.startsWith('/poland') ? 'Jak przygotowujemy Travel News' : 'How we prepare Travel News');
+      assert.match(policy.nextElementSibling.textContent, /Drafted with AI/);
+      assert.match(policy.nextElementSibling.nextElementSibling.textContent, /Travel Resources/);
+      assert.doesNotMatch(d.querySelector('body > footer').textContent, /No claim to original/);
       assert.ok(main.querySelector('a[href="https://www.yourpricebooking.com/support"]'));
       assert.equal(d.querySelectorAll('link[rel="alternate"][hreflang]').length, 4);
       for (const [language, path] of [['en', '/authors'], ['uk', '/ukraine/authors'], ['pl', '/poland/authors'], ['x-default', '/authors']]) {
@@ -508,12 +514,14 @@ test('the news feed and its citations share server-rendered content, including t
     assert.doesNotMatch(d.documentElement.outerHTML, /rss\.bloople\.net|news\.google\.com/);
     assert.equal(feed.querySelector('iframe'), null);
     assert.ok(feed.querySelector('a[href="/travel-news"]'), 'The archive stays accessible when all briefs expire');
+    assert.match(d.querySelector('body > footer').textContent, /No claim to original U.S. Government works/);
     assert.equal(cards.length, stories.length);
     if (!stories.length) {
       assert.match(feed.textContent, /No current updates/);
       assert.equal(web.hasPart, undefined);
       return;
     }
+    assert.ok(feed.querySelector('a[href="/authors#travel-news-policy"]'));
     assert.equal(web.hasPart['@id'], canonical + '#' + feed.id);
     assert.equal(web.hasPart.name, feed.querySelector('h2').textContent);
     assert.equal(web.hasPart.hasPart.length, cards.length);
@@ -539,6 +547,9 @@ test('the news feed and its citations share server-rendered content, including t
       assert.equal(item.text, card.querySelector('p').textContent);
       assert.equal(item.citation.url, story.source.href);
       assert.equal(card.querySelector('time').dateTime, story.source.date);
+      assert.ok(card.querySelector('time').textContent.startsWith(story.source.updated ? 'Source updated' : 'Source published'));
+      assert.ok(card.textContent.includes(story.photo.credit));
+      assert.equal(card.querySelector('strong').textContent.endsWith('· Guide'), story.format === 'guide');
       const img = card.querySelector('img');
       assert.equal(img.getAttribute('loading'), 'lazy');
       assert.equal(img.alt, story.photo.alt);
@@ -583,6 +594,7 @@ test('Travel News archive links every editorial story in the initial HTML and Co
     const d = dom.window.document;
     const schemas = checkNewsPage(d, newsHome, 'website');
     assert.equal(d.querySelector('main h1').textContent, 'Travel News');
+    assert.ok(d.querySelector('main a[href="/authors#travel-news-policy"]'));
     const links = [...d.querySelectorAll('main a[href^="/travel-news/"]')];
     assert.deepEqual(links.map(link => link.getAttribute('href')).sort(),
       Array.from(publishedNews, story => '/travel-news/' + story.id).sort());
@@ -593,13 +605,15 @@ test('Travel News archive links every editorial story in the initial HTML and Co
     assert.equal(entries.length, publishedNews.length);
     entries.forEach((entry, i) => {
       assert.equal(entry.position, i + 1);
+      assert.equal(links[i].querySelector('h2').textContent, entry.name);
+      assert.equal(links[i].querySelector('strong').textContent.endsWith('· Guide'), publishedNews[i].format === 'guide');
       assert.equal(entry.url ?? entry.item?.url ?? entry.item, new URL(links[i].getAttribute('href'), newsHome).href);
     });
   } finally { dom.window.close(); }
 });
 
 for (const story of publishedNews) {
-  test('Travel News story HTML, sources and social image match NewsArticle for ' + story.id, async () => {
+  test('Travel News story HTML, attribution and citations match the article schema for ' + story.id, async () => {
     const { response, dom } = await page('/travel-news/' + story.id);
     try {
       assert.equal(response.status, 200);
@@ -613,7 +627,26 @@ for (const story of publishedNews) {
       assert.equal(article.querySelector('img').alt, story.photo.alt);
       const links = [...article.querySelectorAll('a[href]')].filter(link => !link.closest('[hidden]'));
       for (const href of [story.source.href, story.photo.href]) assert.ok(links.some(link => link.href === href), href);
-      const schema = schemas.find(node => node['@type'] === 'NewsArticle');
+      const articles = schemas.filter(node => ['Article', 'NewsArticle'].includes(node['@type']));
+      assert.equal(articles.length, 1);
+      const [schema] = articles;
+      assert.equal(schema['@type'], story.format === 'guide' ? 'Article' : 'NewsArticle');
+      assert.equal(article.querySelector('header strong').textContent.endsWith('· Guide'), story.format === 'guide');
+      const disclosure = article.querySelector('header a[href="/authors#travel-news-policy"]');
+      assert.equal(disclosure?.textContent, story.aiDrafted ? 'Drafted with AI' : undefined);
+      assert.equal(article.querySelector('header time').dateTime, story.published);
+      assert.equal(article.querySelector('#sources time').dateTime, story.source.date);
+      assert.match(article.querySelector('#sources').textContent, story.source.updated ? /Source updated/ : /Source published/);
+      assert.equal(schema.author.name, article.querySelector('header a[href="/authors#editorial-information"]').textContent);
+      assert.equal(schema.author.url, 'https://www.thewandered.com/authors#editorial-information');
+      assert.ok(article.querySelector('figcaption').textContent.includes(story.photo.credit));
+      assert.match(d.querySelector('body > footer').textContent, /No claim to original U.S. Government works/);
+      assert.deepEqual(schema.citation.map(c => c.url).sort(),
+        links.filter(link => link.closest('aside') && link.href.startsWith('https://')).map(link => link.href).sort());
+      if (story.id === 'badwater-road-december-2026') {
+        assert.equal(schema.citation[1].dateModified, '2026-12-17');
+        assert.ok(article.querySelector('aside time[datetime="2026-12-17"]'));
+      }
       assert.equal(schema.url, canonical);
       assert.equal(schema.headline, story.title);
       assert.equal(schema.datePublished, story.published);

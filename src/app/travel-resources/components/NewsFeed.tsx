@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { archivePath, newsCategories, newsHref, newsTitle, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
+import { archivePath, newsCategories, newsHref, newsPolicyPath, newsTitle, storyLabel, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
 import { newsLink, newsNavigation, trackNews } from '@/utils/trackNews';
 import shared from '../Travel-resources.module.scss';
 import s from './NewsFeed.module.scss';
@@ -25,7 +25,7 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
             <Image unoptimized loading="lazy" src={photo.src} width={640} height={320} alt={photo.alt} />
             <div className={s.body}>
               <div className={s.meta}>
-                <strong>{story.category}</strong>
+                <strong>{storyLabel(story)}</strong>
                 <span>{story.country}</span>
               </div>
               <h3><a href={newsHref(id)} {...newsNavigation('feed', story)}>{title}</a></h3>
@@ -43,7 +43,7 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
                     {source.name} <span aria-hidden="true">↗︎</span>
                   </a>
                   <time dateTime={source.date}>
-                    {source.updated && 'Updated '}{dateFormat.format(new Date(source.date))}
+                    {source.updated ? 'Source updated ' : 'Source published '}{dateFormat.format(new Date(source.date))}
                   </time>
                 </div>
                 Photo by <a href={photo.href} {...newTab('Photo by ' + photo.credit)}>{photo.credit}</a>
@@ -128,8 +128,8 @@ export default function NewsFeed({ stories, notices, scan, issues }: {
       {hasNews ? (
         <>
           <p className={shared.description}>
-            Check route changes, park access and travel deals. Dates show when the source published or updated
-            each notice. Open the original announcement for current conditions.
+            Official updates link directly to the publisher. Our stories and guides open on The Wandered.
+            Dates here refer to the original sources. <a href={newsPolicyPath}>How we use AI and check sources</a>
           </p>
           <div className={s.filters} role="group" aria-label="Filter travel news">
             {filters.map(filter => (

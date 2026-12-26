@@ -20,7 +20,7 @@ export function ResourceLink({ story, link }: { story: Subject; link: NewsLink }
   return (
     <a href={href} {...newsLink(story, kind, href, 'article')}
       {...(external && { target: '_blank', rel: 'noopener noreferrer', 'aria-label': label + ' (opens in a new tab)' })}>
-      {label}{external && <span aria-hidden="true"> ↗︎</span>}
+      {label}{external && <span aria-hidden="true">&nbsp;↗︎</span>}
     </a>
   );
 }

@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import StructuredData from '@/components/StructuredData/StructuredData';
 import { travelNews } from '@/defaultData/travelNews';
-import { archivePath, newsArchive } from '@/utils/travelNews';
+import { archivePath, newsArchive, newsPolicyPath, storyLabel } from '@/utils/travelNews';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import { archiveDescription, archiveSchema, archiveTitle, details, heroImage, newsDate, updatesPath } from '@/utils/newsArchive';
 import ArchiveList from './ArchiveList';
@@ -26,7 +26,7 @@ export default function TravelNewsPage() {
       <header className={s.masthead}>
         <div>
           <h1>Travel News</h1>
-          <p>Route changes, park access and deals, with dates and tips for planning your trip.</p>
+          <p>Route changes, deals and park guides for travelers. <a href={newsPolicyPath}>How we use AI and check sources</a></p>
         </div>
         <a href={updatesPath}>Latest official updates <span aria-hidden="true">→</span></a>
       </header>
@@ -37,7 +37,7 @@ export default function TravelNewsPage() {
             <Image unoptimized priority={i === 0} src={story.photo.src} alt={story.photo.alt} width={640} height={320} />
             <div>
               <div className={s.kicker}>
-                <strong>{story.category}</strong><span>{story.country}</span>
+                <strong>{storyLabel(story)}</strong><span>{story.country}</span>
               </div>
               <h2>{story.title}</h2>
               <p>{details[story.id].description}</p>

@@ -61,6 +61,9 @@ export default function Footer() {
 				</div>
 				<p className={s.copyright}>
 					&copy; {new Date().getFullYear()} Your Price Booking ОÜ. All rights reserved.
+					{(section === 'travel-news' || section === 'travel-resources') && (
+						<> No claim to original U.S. Government works.</>
+					)}
 				</p>
 			</div>
 		</footer>

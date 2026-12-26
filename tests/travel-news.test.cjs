@@ -176,3 +176,38 @@ test('archive events distinguish feed, archive and related links with editorial 
     ['news_article_open', { ...props, origin: 'related' }],
   ]);
 });
+
+test('the December edition preserves original URLs and separates the winter guide from time-sensitive news', () => {
+  const { getReport, reportSchema } = load('src/utils/newsArchive.ts');
+  const ids = ['amtrak-floridian-2027', 'philadelphia-shannon-2027', 'montreal-igloofete-2027',
+    'downeaster-january-2027', 'shenandoah-road-alerts', 'badwater-road-december-2026',
+    'seattle-singapore-2027', 'nyc-hotel-week-2027'];
+  for (const id of ids) {
+    const report = getReport(id, new Date('2026-12-26T21:00:00Z'));
+    const { story } = report;
+    const markup = reportSchema(report);
+    assert.equal(story.aiDrafted, true);
+    assert.match(story.photo.credit, /, [0-9]{4} · (CC0|Public domain)$/);
+    assert.equal(markup.datePublished, '2026-12-26');
+    assert.equal(markup.url, 'https://www.thewandered.com/travel-news/' + id);
+    assert.equal(markup['@type'], id === 'shenandoah-road-alerts' ? 'Article' : 'NewsArticle');
+    if (id === 'shenandoah-road-alerts') {
+      assert.match(story.title, /check Skyline Drive closures/);
+      assert.equal(markup.citation[0].dateModified, '2026-12-10');
+      assert.equal(markup.dateModified, undefined);
+    }
+  }
+});
+
+test('expired sale actions also leave the citations while permanent announcement links remain', () => {
+  const { getReport, reportSchema } = load('src/utils/newsArchive.ts');
+  for (const item of travelNews.filter(story => story.category === 'Travel Deals')) {
+    const active = getReport(item.id, new Date(item.through + 'T18:00:00Z'));
+    const retired = getReport(item.id, new Date(Date.parse(item.through + 'T18:00:00Z') + 86400000));
+    assert.ok(reportSchema(retired).citation.some(c => c.url === item.source.href));
+    for (const action of item.links.filter(link => link.kind === 'source')) {
+      assert.ok(reportSchema(active).citation.some(c => c.url === action.href));
+      assert.ok(!reportSchema(retired).citation.some(c => c.url === action.href));
+    }
+  }
+});
