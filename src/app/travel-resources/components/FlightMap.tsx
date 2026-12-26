@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import type { Airport } from '@/utils/airports';
+import AirlinePicker from './AirlinePicker';
 import AirportPicker from './AirportPicker';
 import shared from '../Travel-resources.module.scss';
 import s from './FlightMap.module.scss';
@@ -25,15 +26,6 @@ const airports = [
   ['IAD', 'Washington Dulles'], ['DCA', 'Washington Reagan'],
 ];
 
-const airlines = [
-  ['American', 'https://www.aa.com/travelInformation/flights/status'],
-  ['Delta', 'https://www.delta.com/flightstatus/search'],
-  ['Frontier', 'https://www.flyfrontier.com/travel/my-trips/flight-status/'],
-  ['JetBlue', 'https://www.jetblue.com/flight-tracker-and-status'],
-  ['Southwest', 'https://www.southwest.com/air/flight-status/'],
-  ['United', 'https://www.united.com/en/us/flightstatus'],
-];
-
 export default function FlightMap() {
   const [selected, choose] = useState<Airport | null>(null);
   const mapUrl = 'https://globe.adsbexchange.com/' +
@@ -47,7 +39,7 @@ export default function FlightMap() {
         </a>
       </div>
       <p className={shared.description}>
-        Find an airport worldwide to see nearby aircraft and open its flight board. Check both airports for delays and confirm your flight with the airline.
+        Find an airport worldwide to see nearby aircraft, arrivals and departures. Choose an airline or enter a flight number like AA100 to check its status in a new tab.
       </p>
       <div className={s.checks}>
         <div>
@@ -68,24 +60,15 @@ export default function FlightMap() {
             See U.S. delays on FAA <span aria-hidden="true">↗</span>
           </a>
         </div>
-        <div>
-          <h3>Flight status by airline</h3>
-          <ul className={s.airlines}>
-            {airlines.map(([name, url]) => (
-              <li key={name}>
-                <a href={url} target="_blank" rel="noopener noreferrer" aria-label={name + ' flight status in a new tab'}>
-                  {name} <span aria-hidden="true">↗</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <AirlinePicker />
       </div>
       <iframe className={shared.iframe} title={'Live aircraft tracking map from ADS-B Exchange' + (selected ? ' near ' + selected.code : '')}
         src={mapUrl} width={960} height={450} loading="lazy" />
       <p className={s.credit}>
         Aircraft data courtesy of ADS-B Exchange. Coverage varies by location. Airport directory from{' '}
-        <a href="https://ourairports.com/data/" target="_blank" rel="noopener noreferrer">OurAirports <span aria-hidden="true">↗</span></a>.
+        <a href="https://ourairports.com/data/" target="_blank" rel="noopener noreferrer">OurAirports <span aria-hidden="true">↗</span></a>.{' '}
+        Airline directory adapted from <a href="https://github.com/opentraveldata/opentraveldata" target="_blank" rel="noopener noreferrer">OpenTravelData</a>{' '}
+        (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>) and Wikidata.
       </p>
     </section>
   );
