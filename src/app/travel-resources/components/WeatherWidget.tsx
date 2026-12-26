@@ -3,11 +3,12 @@
 import { sendGAEvent } from '@next/third-parties/google';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { stops, windyLinks, forecastDays, defaultTimes, amountLabel, drierTime } from '@/utils/weather';
-import type { Forecast, Day, LocalHour } from '@/utils/weather';
+import { conditions, stops, windyLinks, forecastDays, defaultTimes, amountLabel, drierTime } from '@/utils/weather';
+import type { Day, LocalHour } from '@/utils/weather';
 import type { Place } from '@/utils/weatherCities';
 import { trackTravelLink } from '@/utils/trackTravelLink';
 import { weatherGuides } from '@/utils/weatherGuides';
+import type { Result, WeatherState } from './useForecast';
 import CitySearch from './CitySearch';
 import styles from '../Travel-resources.module.scss';
 import s from './Weather.module.scss';
@@ -15,17 +16,9 @@ import s from './Weather.module.scss';
 const guideLabels: Record<string, string> = {
   'big-meadows': 'Shenandoah', 'mount-royal': 'Mount Royal',
 };
-type Result = Forecast & { place: Place };
 
 function track(name: string, value: string) {
   sendGAEvent('event', name, { tool: 'weather', action: value });
-}
-
-function conditions(symbol: string) {
-  const code = symbol.split('_')[0].replace(/^lights(sleet|snow)/, 'light$1');
-  if (!code) return '';
-  const parts = code.replace(/(light|heavy|partly|clear|fair|sky|rain|snow|sleet|showers|and|thunder)/g, ' $1 ').trim().replace(/ +/g, ' ');
-  return parts[0].toUpperCase() + parts.slice(1);
 }
 
 function WeatherIcon({ symbol }: { symbol: string }) {
@@ -134,13 +127,13 @@ function WeatherCard({ result, metric, now }: { result: Result; metric: boolean;
   );
 }
 
-export default function WeatherWidget({ initialPlace }: { initialPlace: Place }) {
-  const [metric, setMetric] = useState(false);
-  const [selected, setSelected] = useState(initialPlace);
+export default function WeatherWidget({ selected, setSelected, weather, metric, setMetric }: {
+  selected: Place; setSelected: (city: Place) => void; weather: WeatherState;
+  metric: boolean; setMetric: (metric: boolean) => void;
+}) {
   const map = windyLinks(selected, metric);
   const guide = weatherGuides.find(item => item.stop === selected.id);
-  const [forecast, setForecast] = useState<Result>();
-  const [failed, setFailed] = useState(false);
+  const { forecast, failed } = weather;
   const [now, setNow] = useState(0);
   const section = useRef<HTMLElement>(null);
 
@@ -157,35 +150,14 @@ export default function WeatherWidget({ initialPlace }: { initialPlace: Place })
   }, []);
 
   function select(place: Place, action: string) {
-    setForecast(undefined);
-    setFailed(false);
     setSelected({ ...place });
     if (action !== 'retry') track('destination_select', action);
   }
 
   useEffect(() => {
-    const request = new AbortController();
-    const id = selected.id;
-    async function load() {
-      try {
-        const response = await fetch('/api/travel-weather?id=' + id, { signal: request.signal });
-        if (!response.ok) throw new Error();
-        const data: Result = await response.json();
-        if (request.signal.aborted) return;
-        if (data.place.id !== id || !data.hours.length) throw new Error();
-        setNow(Date.now());
-        setForecast(data);
-      } catch {
-        if (!request.signal.aborted) setFailed(true);
-      }
-    }
-    void load();
-    return () => request.abort();
-  }, [selected]);
-
-  useEffect(() => {
     if (!forecast) return;
     const tick = () => setNow(Date.now());
+    tick();
     const timer = setInterval(tick, 60000);
     document.addEventListener('visibilitychange', tick);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
@@ -213,7 +185,7 @@ export default function WeatherWidget({ initialPlace }: { initialPlace: Place })
           ? <p className={s.retry}>Forecast unavailable for {selected.name}. <button type="button" onClick={() => select(selected, 'retry')}>Try again</button></p>
           : <p className={s.loading}>Loading forecast for {selected.name}…</p>)}
       </div>
-      {forecast && <WeatherCard key={forecast.place.id} result={forecast} now={now} metric={metric} />}
+      {forecast && now > 0 && <WeatherCard key={forecast.place.id} result={forecast} now={now} metric={metric} />}
       <h3 className={s.mapTitle}>Windy map · {selected.name}</h3>
       <p className={s.mapNote}>Explore nearby conditions. Windy uses its own forecast model and timeline.</p>
       <iframe

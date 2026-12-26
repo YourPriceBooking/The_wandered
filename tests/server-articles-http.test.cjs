@@ -412,7 +412,6 @@ test('travel resources open New York City with a worldwide search and an embedde
   const expected = [
     ['live-flights-map', 'https://globe.adsbexchange.com/', 'https://globe.adsbexchange.com/'],
     ['travel-news-trends', 'https://rss.bloople.net/?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dtravel%26hl%3Den-US%26gl%3DUS%26ceid%3DUS%3Aen&showtitle=false&type=html', 'https://news.google.com/search?q=travel&hl=en-US&gl=US&ceid=US%3Aen'],
-    ['explore-world-map', 'https://www.openstreetmap.org/export/embed.html', 'https://www.openstreetmap.org/'],
   ];
   const weather = d.getElementById('global-weather');
   assert.ok(weather);
@@ -442,7 +441,7 @@ test('travel resources open New York City with a worldwide search and an embedde
   assert.equal(map.target, '_blank');
   assert.ok(map.relList.contains('noopener') && map.relList.contains('noreferrer'));
   assert.equal(d.querySelector('a[href="/travel-resources/global-weather"]'), null);
-  assert.equal(d.querySelectorAll('main iframe').length, 4);
+  assert.equal(d.querySelectorAll('main iframe').length, expected.length + 1);
   const titles = [frame.title];
   for (const [id, src, sourceUrl] of expected) {
     const section = d.getElementById(id); assert.ok(section);
@@ -464,12 +463,48 @@ test('travel resources open New York City with a worldwide search and an embedde
     assert.ok(link.textContent.includes('new tab'));
     assert.equal(d.querySelector(`a[href="/travel-resources/${id}"]`), null);
   }
-  assert.equal(new Set(titles).size, 4);
+  assert.equal(new Set(titles).size, expected.length + 1);
   assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com/travel-resources');
   assert.ok(d.querySelector('meta[property="og:image"]').content.startsWith('https://'));
   assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
   assert.ok(d.querySelector('meta[name="twitter:image"]').content.startsWith('https://'));
   dom.window.close();
+});
+
+test('world map renders independent city searches and useful New York links before map tiles load', async () => {
+  const { dom } = await page('/travel-resources');
+  try {
+    const d = dom.window.document;
+    const section = d.getElementById('explore-world-map');
+    const heading = section.querySelector('h2');
+    assert.match(heading.textContent, /Explore World Map/);
+    assert.equal(section.getAttribute('aria-labelledby'), heading.id);
+    assert.equal(heading.closest('a'), null);
+    assert.equal(section.querySelector('iframe'), null);
+    assert.equal(d.querySelector('img[src*="tile.openstreetmap.org"], link[rel="preload"][href*="tile.openstreetmap.org"]'), null);
+    assert.equal(d.querySelector('a[href="/travel-resources/explore-world-map"]'), null);
+    assert.match(section.textContent, /New York City/);
+
+    const lists = new Set([d.querySelector('#global-weather [role="combobox"]').getAttribute('aria-controls')]);
+    for (const label of ['From city', 'To city']) {
+      const input = section.querySelector(`input[role="combobox"][aria-label="${label}"]`);
+      assert.ok(input, label);
+      const id = input.getAttribute('aria-controls');
+      const list = d.getElementById(id);
+      assert.ok(section.contains(list) && list.getAttribute('role') === 'listbox');
+      assert.equal(lists.has(id), false, 'Each search must control its own list');
+      lists.add(id);
+    }
+
+    for (const code of ['JFK', 'LGA', 'EWR']) {
+      const link = section.querySelector(`a[href="/travel-resources?airport=${code}#live-flights-map"]`);
+      assert.ok(link, code);
+      assert.ok(link.textContent.includes(code));
+    }
+    const map = section.querySelector('a[href^="https://www.openstreetmap.org/"]');
+    assert.equal(map.target, '_blank');
+    assert.ok(map.relList.contains('noopener') && map.relList.contains('noreferrer'));
+  } finally { dom.window.close(); }
 });
 
 test('flight checks work in the initial HTML, independently of the aircraft map', async () => {
@@ -697,7 +732,8 @@ test('retired travel tool URLs redirect permanently to their matching dashboard 
   const dashboard = await page('/travel-resources');
   try {
     for (const tool of ['live-flights-map', 'travel-news-trends', 'global-weather', 'explore-world-map']) {
-      assert.ok(dashboard.dom.window.document.getElementById(tool)?.querySelector(tool === 'global-weather' ? '[role=combobox]' : 'iframe'));
+      const control = ['global-weather', 'explore-world-map'].includes(tool) ? '[role=combobox]' : 'iframe';
+      assert.ok(dashboard.dom.window.document.getElementById(tool)?.querySelector(control));
       for (const query of ['', '?utm_source=legacy']) {
         const response = await fetch(`${base}/travel-resources/${tool}${query}`, { redirect: 'manual' });
         assert.equal(response.status, 308);

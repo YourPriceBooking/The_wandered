@@ -6,7 +6,7 @@ The airport picker lives at `/travel-resources#live-flights-map`. It loads `/dat
 
 The New York transit guide links to `/travel-resources?airport=JFK#live-flights-map`. The Montréal weekend guide links to `/travel-resources?airport=YUL#live-flights-map` independently of its Mount Royal forecast. These are standard article links in the initial HTML. Existing editorial links take precedence. If the source paragraph is removed or ambiguous, check the placement in `articleFlights.ts` before updating the guide.
 
-A single known three-letter airport code, in either case, opens the matching reports and map on the server. The full directory is only fetched in the browser when using the picker. Repeated, malformed or unknown codes keep the default global map and FAA fallback. Changing the selection is local to the page. The canonical stays `/travel-resources`. See [flights analytics](TRAVEL_AIRLINES.md#flights-analytics) for how manual and automatic selections differ.
+A single known three-letter airport code, in either case, opens the matching reports and map on the server. The browser requests the full directory on first use of the picker or when a reader changes the city or compares two cities on the [world map](TRAVEL_MAP.md). Repeated, malformed or unknown codes keep the default global map and FAA fallback. Changing the selection is local to the page. The canonical stays `/travel-resources`. See [flights analytics](TRAVEL_AIRLINES.md#flights-analytics) for how manual and automatic selections differ.
 
 ## Coverage and checks on 2026-12-26
 

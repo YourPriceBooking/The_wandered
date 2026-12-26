@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { flightSource, trackFlight } from '@/utils/trackFlights';
 import type { Airport } from '@/utils/airports';
@@ -27,8 +27,10 @@ const airports = [
   ['IAD', 'Washington Dulles'], ['DCA', 'Washington Reagan'],
 ];
 
-export default function FlightMap({ initialAirport }: { initialAirport: Airport | null }) {
-  const [selected, setSelected] = useState(initialAirport);
+export default function FlightMap({ selected, setSelected }: {
+  selected: Airport | null; setSelected: (airport: Airport | null) => void;
+}) {
+  const initialAirport = useRef(selected).current;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!section.current || !('IntersectionObserver' in window)) return;

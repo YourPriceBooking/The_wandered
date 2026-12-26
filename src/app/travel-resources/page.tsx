@@ -1,12 +1,12 @@
+import 'leaflet/dist/leaflet.css';
 import airportRows from '../../../public/data/airports-v1.json';
 import { airportIndex } from '@/utils/airports';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import { defaultCity, stops } from '@/utils/weather';
 import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
-import FlightMap from "./components/FlightMap";
-import WeatherWidget from "./components/WeatherWidget";
+import TravelDashboard from "./components/TravelDashboard";
 import NewsFeed from "./components/NewsFeed";
-import WorldMap from "./components/WorldMap";
+
 import s from "./Travel-resources.module.scss";
 export const metadata = pageMetadata({
   title: 'Travel tools: live flights, weather, news & maps | The Wandered',
@@ -14,7 +14,9 @@ export const metadata = pageMetadata({
   path: '/travel-resources', image: socialImage('travel-resources', 'Travel tools: flights, weather, news and maps'),
 });
 
-// Keep the snapshot on the server. Only the requested airport travels with the page.
+// Keep the full directory server-side until a reader searches or changes cities.
+const cityAirports = airportIndex(airportRows.filter(row => ['JFK', 'LGA', 'EWR'].includes(String(row[0]))));
+
 function airportFromQuery(value?: string | string[]) {
   if (typeof value !== 'string' || !/^[a-z]{3}$/i.test(value)) return null;
   const code = value.toUpperCase();
@@ -33,19 +35,19 @@ export default function TravelResourcesPage({ searchParams }: {
         <header className={s.header}>
           <h1 className={s.headerTitle}>🌍 Travel Tools Dashboard</h1>
           <p className={s.headerDescription}>
-            Plan your next trip with live flight tracking, city weather forecasts, travel headlines and a world map. Explore the tools below or open their providers in a new tab.
+            Plan your next trip with live flight tracking, city weather forecasts, travel headlines and distances between cities. Explore the tools below or open their providers in a new tab.
           </p>
         </header>
 
         <div className={s.grid}>
-          <FlightMap key={initialAirport?.code} initialAirport={initialAirport} />
-          <WeatherWidget key={initialPlace.id} initialPlace={initialPlace} />
-          <NewsFeed />
-          <WorldMap />
+          <TravelDashboard key={[initialAirport?.code, initialPlace.id].join('-')}
+            initialAirport={initialAirport} initialPlace={initialPlace} cityAirports={cityAirports}>
+            <NewsFeed />
+          </TravelDashboard>
         </div>
 
         <p className={s.footer}>
-          These tools are provided by external services. Their coverage and update frequency vary.
+          Map, flight and weather data come from external services. Coverage and update frequency vary.
           If a tool does not load, use its source link above.
         </p>
       </ExploreLayout>
