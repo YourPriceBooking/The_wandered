@@ -552,6 +552,69 @@ test('worldwide airport directory has searchable codes and routes to airport-spe
   assert.ok(!airports.some(a => a.code === 'XXX' || a.code === 'PFN'));
 });
 
+test('airline search supports flight numbers and distinguishes shared airline codes', async () => {
+  const { airlineIndex, airlineLinks, searchAirlines, sharedCode, unlistedFlight, routeSearch } =
+    require('./helpers/load-ts.cjs')('src/utils/airlines.ts');
+  const response = await fetch(base + '/data/airlines-v1.json');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /json/);
+  const index = airlineIndex(await response.json());
+  assert.ok(index.length >= 700);
+  assert.equal(new Set(index.map(item => item.code)).size, index.length);
+  assert.ok(new Set(index.map(item => item.country)).size >= 170);
+
+  const find = text => searchAirlines(index, text);
+  for (const [query, code] of [['aa100', 'AA'], ['AAL 100', 'AA'], ['delta', 'DL'], ['jet blue', 'B6'],
+    ['lot', 'LO'], ['aeromexico', 'AM'], ['6e-17', '6E'], ['U21234', 'U2'], ['FTR102', 'FTR'],
+    ['日本航空', 'JL'], ['wizzair', 'W6'], ['sky up', 'PQ'], ['turk hava', 'TK'], ['AN', 'AN']]) {
+    assert.equal(find(query)[0]?.code, code, query);
+  }
+  const stats = 'https://www.flightstats.com/v2/flight-tracker/';
+  const lot = find('LO')[0];
+  for (const query of ['26', 'lo 0026', 'LOT-26']) {
+    assert.equal(airlineLinks(lot, query).tracker, stats + 'LO/26');
+  }
+  for (const bad of ['', '0', '0000', '12345', '-5', '1.5', 'AA26', 'LO26/1', '26#', 'LO#26']) {
+    assert.equal(airlineLinks(lot, bad).tracker, null, bad);
+  }
+  assert.equal(find('zzzz-no-such-airline').length, 0);
+  assert.equal(unlistedFlight('ZZ0007').url, stats + 'ZZ/7');
+  for (const bad of ['0001', 'ZZ000', 'ZZ/1', 'ZZ1?x', 'javascript:1']) assert.equal(unlistedFlight(bad), null);
+  assert.equal(airlineLinks(find('FTR')[0], '102').tracker, 'https://www.flightradar24.com/data/flights/ftr102');
+  assert.equal(airlineLinks(find('AN')[0], '').board.url, 'https://www.flightaware.com/live/fleet/WSN');
+  assert.equal(airlineLinks(find('6L')[0], '').board.url, routeSearch);
+  assert.equal(sharedCode(find('AA100'), 'AA100'), false);
+  assert.equal(sharedCode(find('Q9123'), 'Q9123'), true);
+  assert.deepEqual(Array.from(find('Q9123'), a => a.code).sort(), ['GWG', 'LSJ']);
+  assert.throws(() => airlineIndex([['AA', 'A/A', 'American', 'United States', '', 'aware']]));
+  assert.throws(() => airlineIndex([['AA', 'AAL', 'American', 'United States', '', 'https://other.org']]));
+
+  const official = require('../src/utils/airlineStatus.json');
+  const checked = new Set();
+  for (const item of index) {
+    const { tracker, board, airline } = airlineLinks(item, '123');
+    const key = item.iata + '-' + item.icao;
+    assert.ok(find(item.code + '123').includes(item), key);
+    if (item.shared) {
+      assert.equal(tracker, 'https://www.flightaware.com/live/flight/' + item.icao + '123');
+      assert.ok(sharedCode(find(item.iata), item.iata));
+    } else if (item.iata) assert.equal(tracker, stats + item.iata + '/123');
+    else assert.equal(tracker, 'https://www.flightradar24.com/data/flights/' + item.icao.toLowerCase() + '123');
+    if (item.board === 'aware') assert.equal(board.url, 'https://www.flightaware.com/live/fleet/' + item.icao);
+    else if (item.board) assert.equal(board.url, 'https://www.flightradar24.com/data/airlines/' +
+      (item.board === 'radar' ? key : item.icao).toLowerCase());
+    else assert.equal(board.url, routeSearch);
+    if (airline) {
+      assert.equal(airline, official[key]);
+      assert.equal(new URL(airline).protocol, 'https:');
+      checked.add(key);
+    }
+  }
+  assert.equal(checked.size, Object.keys(official).length);
+  assert.ok(checked.size >= 60);
+  assert.ok(index.filter(item => item.board).length >= 680);
+});
+
 test('the first forecast and map honor guide links, with New York as the fallback', async () => {
   for (const [stop, label, name, lat] of [
     ['big-meadows', 'Shenandoah', 'Big Meadows', '38.5177'],

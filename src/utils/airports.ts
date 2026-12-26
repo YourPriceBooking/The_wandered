@@ -1,3 +1,5 @@
+import { normalize } from '@/utils/directorySearch';
+
 export interface Airport {
   code: string;
   icao: string;
@@ -14,12 +16,6 @@ export interface Airport {
   rank: number;
   words: string;
   place: string;
-}
-
-function normalize(value: string) {
-  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/ß/g, 'ss').replace(/æ/g, 'ae')
-    .replace(/[.'’]/g, '').replace(/[\s,()/-]+/g, ' ').trim();
 }
 
 // Compact rows from scripts/refresh-airports.py. Build the index on first use.
