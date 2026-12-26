@@ -467,6 +467,46 @@ test('travel resources open New York City with a worldwide search and an embedde
   dom.window.close();
 });
 
+test('flight checks work in the initial HTML, independently of the aircraft map', async () => {
+  const { dom } = await page('/travel-resources');
+  try {
+    const { document, FormData } = dom.window;
+    const section = document.getElementById('live-flights-map');
+    const frame = section.querySelector('iframe');
+    const map = section.querySelector('a[href="https://globe.adsbexchange.com/"]');
+    const form = section.querySelector('form');
+    for (const item of [form, map]) {
+      assert.ok(item.compareDocumentPosition(frame) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+      assert.equal(item.target, '_blank');
+      assert.match(item.getAttribute('rel'), /noopener/);
+    }
+    assert.equal(form.method, 'get');
+    assert.equal(form.action, 'https://www.fly.faa.gov/fly/flyfaa/flyfaaindex');
+    const field = form.querySelector('select[name="ARPT"]');
+    assert.equal(field.labels[0].textContent, 'U.S. airport delays');
+    assert.equal(field.value, '');
+    assert.equal(form.checkValidity(), false);
+    const codes = Array.from(field.options, option => option.value).filter(Boolean);
+    assert.equal(new Set(codes).size, codes.length);
+    assert.ok(codes.every(code => /^[A-Z]{3}$/.test(code)));
+    for (const code of ['JFK', 'LGA', 'ORD', 'MDW', 'LAX']) {
+      field.value = code;
+      assert.ok(form.checkValidity());
+      assert.equal(new URLSearchParams(new FormData(form)).toString(), 'ARPT=' + code + '&p=1');
+    }
+    assert.ok(section.querySelector('a[href="https://nasstatus.faa.gov/"]'));
+    const carriers = [...section.querySelectorAll('li a')];
+    assert.deepEqual(carriers.map(link => new URL(link.href).hostname), [
+      'www.aa.com', 'www.delta.com', 'www.flyfrontier.com', 'www.jetblue.com', 'www.southwest.com', 'www.united.com',
+    ]);
+    for (const link of section.querySelectorAll('a')) {
+      assert.equal(link.protocol, 'https:');
+      assert.equal(link.target, '_blank');
+      assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'));
+    }
+  } finally { dom.window.close(); }
+});
+
 test('the first forecast and map honor guide links, with New York as the fallback', async () => {
   for (const [stop, label, name, lat] of [
     ['big-meadows', 'Shenandoah', 'Big Meadows', '38.5177'],

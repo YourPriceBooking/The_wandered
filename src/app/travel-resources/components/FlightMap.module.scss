@@ -1,0 +1,80 @@
+.flights {
+  min-width: 0;
+  color: #202622;
+  a { text-decoration: underline; text-underline-offset: 3px; color: #26533e; }
+  a:hover { color: #a23c11; }
+  :focus-visible { outline: 3px solid #aa471c; outline-offset: 2px; }
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+  h2 { margin: 0; }
+  a { font-size: 14px; padding: 6px 0; }
+}
+.checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 16px;
+  gap: 16px 32px;
+  margin-bottom: 16px;
+  background: #eef2eb;
+  border-radius: 12px;
+  color: #243f33;
+  h3 { font-size: 16px; margin-bottom: 10px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, select {
+    min-height: 44px;
+    border: 1px solid #c4cfc5;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 15px;
+  }
+  select { flex: 1 1 236px; min-width: 0; padding: 0 8px; color: #202622; background: white; }
+  button {
+    flex: 1 0 auto;
+    padding: 0 12px;
+    border-color: #243f33;
+    background: #243f33;
+    color: white;
+    font-weight: 600;
+    &:hover { background: #355c49; }
+  }
+  @media (max-width: 766px), (min-width: 901px) and (max-width: 1040px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (max-width: 380px) { padding: 12px; }
+}
+.national {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 14px;
+  min-height: 44px;
+}
+.airlines {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  @media (max-width: 415px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  a {
+    display: flex;
+    gap: 4px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid #ccd6ca;
+    background: white;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    &:hover { border-color: currentColor; }
+  }
+}
+.credit { font-size: 13px; line-height: 1.5; color: #49594f; margin-top: 8px; }
