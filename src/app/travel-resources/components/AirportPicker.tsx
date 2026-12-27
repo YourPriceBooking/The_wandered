@@ -7,7 +7,8 @@ import s from './FlightMap.module.scss';
 
 const location = (a: Airport) => [a.city, a.region, a.country].filter(Boolean).join(', ');
 
-export default function AirportPicker({ selected, choose, children }: {
+export default function AirportPicker({ selected, choose, children, Heading }: {
+  Heading: 'h2' | 'h3';
   selected: Airport | null;
   choose: (item: Airport | null) => void;
   children: ReactNode;
@@ -15,14 +16,14 @@ export default function AirportPicker({ selected, choose, children }: {
   const links = selected && flightLinks(selected);
   return (
     <>
-      <DirectoryPicker
+      <DirectoryPicker Heading={Heading}
         kind="airport" label="Airport delays & flight boards" placeholder="Search city, airport or code"
         empty="No matching airport. Try the three-letter airport code or another city."
         buildIndex={airportIndex} find={searchAirports} details={location}
         selection={selected ? selected.code + ' · ' + (selected.city || selected.name) : ''}
         choose={choose}
       >
-        {selected ? <h3>Airport delays &amp; flight boards</h3> : children}
+        {selected ? <Heading>Airport delays &amp; flight boards</Heading> : children}
       </DirectoryPicker>
       {selected && links && (
         <div className={s.selection} role="status">

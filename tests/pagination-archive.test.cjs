@@ -114,6 +114,7 @@ function sitemapService(collect, fallback) {
   const real = load('src/services/seo/articleArchive.ts');
   const seo = load('src/utils/seoMetadata.ts');
   return load('src/services/getSitemapEntries.ts', { require: (id) => {
+    if (id === '@/utils/resourcePaths') return load('src/utils/resourcePaths.ts');
     if (id === '@/defaultData/authorsSeo') return { authorsPaths: { en: '/authors', uk: '/ukraine/authors', pl: '/poland/authors' }, authorsAlternates: {} };
     if (id === '@/utils/seoMetadata') return seo;
     if (id === '@/utils/travelNews') return load('src/utils/travelNews.ts');
@@ -135,7 +136,7 @@ test('failed sitemap refresh retains the complete seed and backs off, while no s
   const entries = await source.default();
   const { newsArchive } = load('src/utils/travelNews.ts');
   const { travelNews } = load('src/defaultData/travelNews.ts');
-  assert.equal(entries.length, 17 + newsArchive(travelNews).length);
+  assert.equal(entries.length, 21 + newsArchive(travelNews).length);
   assert.ok(entries.some(item => item.url === 'https://www.thewandered.com/travel-news'));
   assert.ok(entries.some(item => item.url === data.entries[0].url));
   assert.equal(calls, 1);

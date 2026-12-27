@@ -8,6 +8,7 @@ const pageSize = 40;
 
 interface Props<T> {
   kind: 'airport' | 'airline';
+  Heading: 'h2' | 'h3';
   label: string;
   placeholder: string;
   empty: string | ((query: string) => ReactNode);
@@ -21,7 +22,7 @@ interface Props<T> {
 }
 
 export default function DirectoryPicker<T extends { code: string; name: string }>({
-  kind, label, placeholder, empty, disambiguate, buildIndex, find, details, selection, choose, children,
+  kind, Heading, label, placeholder, empty, disambiguate, buildIndex, find, details, selection, choose, children,
 }: Props<T>) {
   const id = 'flight-' + kind;
   const [ready, setReady] = useState(false);
@@ -84,7 +85,7 @@ export default function DirectoryPicker<T extends { code: string; name: string }
 
   return (
     <>
-      <h3><label htmlFor={id}>{label}</label></h3>
+      <Heading><label htmlFor={id}>{label}</label></Heading>
       <div className={s.lookup} onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}>

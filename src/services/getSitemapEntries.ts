@@ -1,3 +1,4 @@
+import { resourcePaths } from '@/utils/resourcePaths';
 import type { MetadataRoute } from 'next';
 import { authorsPaths, authorsAlternates } from '@/defaultData/authorsSeo';
 import { listingCopy, siteUrl } from '@/utils/seoMetadata';
@@ -31,6 +32,7 @@ export function staticSitemapEntries(): MetadataRoute.Sitemap {
     ...['/private-policy', journalPath, newEpisodesPath, '/travel-resources', archivePath].map((path) => ({ url: `${siteUrl}${path}` })),
     ...newsArchive(travelNews).map(story => ({ url: siteUrl + newsHref(story.id) })),
     ...Object.values(authorsPaths).map((path) => ({ url: `${siteUrl}${path}`, alternates: { languages: authorsAlternates } })),
+    ...Object.values(resourcePaths).filter(path => path !== archivePath).map(path => ({ url: siteUrl + path })),
   ];
 }
 export async function getSitemapSnapshot() {

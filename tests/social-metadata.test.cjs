@@ -52,7 +52,7 @@ test('only the known image CDN gets an HTTPS crop; other image values use a publ
 test('every checked-in social image is a decodable PNG with truthful dimensions', () => {
   const root = path.join(__dirname, '../public');
   const files = [...fs.readdirSync(path.join(root, 'social')).map((file) => path.join(root, 'social', file)), ...['en','uk','pl'].map((lang) => path.join(root, `authors-og-${lang}.png`))];
-  assert.equal(files.length, 19);
+  assert.equal(files.length, 23);
   for (const file of files) {
     const png = fs.readFileSync(file);
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', file);

@@ -167,6 +167,14 @@
     color: #a63d13;
   }
 }
+.toolLink[aria-current] span:first-of-type,
+.toolsLabel[aria-current],
+.toolsHeading a[aria-current] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: #b74719;
+  text-underline-offset: 4px;
+}
 .toolArrow {
   margin-left: auto;
   color: #a63d13;
@@ -389,7 +397,7 @@
   }
 }
 // A native same-document fragment follows its target without closing <details>.
-// Let the menu scroll away with the document on those two pages without JavaScript.
+// Let the menu scroll away with the document on the journal page without JavaScript.
 @media (max-width: 760px) and (scripting: none) {
   .headerShell[data-fragment-links] {
     :global(hotfx-shy-header) { position: relative; }

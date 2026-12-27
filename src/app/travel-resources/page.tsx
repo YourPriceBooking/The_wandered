@@ -2,11 +2,10 @@ import 'leaflet/dist/leaflet.css';
 import { readNotices } from '@/services/officialNews';
 import { travelNews } from '@/defaultData/travelNews';
 import { currentNews, newsSection } from '@/utils/travelNews';
-import airportRows from '../../../public/data/airports-v1.json';
-import { airportIndex } from '@/utils/airports';
+import { airportFromQuery, airportsNear } from '@/services/resourceAirports';
 import { siteUrl } from '@/utils/articleUrl';
 import { mapGuides } from '@/utils/mapGuides';
-import { nearbyAirports } from '@/utils/tripMap';
+import { guideCollection } from '@/utils/guideCollection';
 import { breadcrumbStructuredData, publisher } from '@/utils/structuredData';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import { defaultCity, stops } from '@/utils/weather';
@@ -32,21 +31,7 @@ const page = {
 };
 export const metadata = pageMetadata(page);
 
-// Only the initial city's nearby options and any explicit airport go to the browser.
-const airports = airportIndex(airportRows);
-const places = {
-  '@context': 'https://schema.org', '@type': 'ItemList',
-  '@id': pageUrl + '#map-guides', name: 'Explore Destinations & Travel Guides',
-  itemListElement: mapGuides.map(({ label, article, title, place }, i) => ({
-    '@type': 'ListItem', position: i + 1,
-    item: {
-      '@type': 'Place', name: label,
-      geo: { '@type': 'GeoCoordinates', latitude: place.lat, longitude: place.lon },
-      subjectOf: { '@type': 'BlogPosting', url: siteUrl + article, headline: title },
-    },
-  })),
-};
-
+const places = guideCollection(pageUrl);
 const trail = { ...breadcrumbStructuredData(breadcrumbs), '@id': pageUrl + '#breadcrumbs' };
 const webPage = {
   '@context': 'https://schema.org', '@type': 'WebPage', '@id': pageUrl, url: pageUrl,
@@ -54,12 +39,6 @@ const webPage = {
   isPartOf: { '@id': siteUrl + '/#website' }, publisher,
   breadcrumb: { '@id': trail['@id'] }, mentions: { '@id': places['@id'] },
 };
-
-function airportFromQuery(value?: string | string[]) {
-  if (typeof value !== 'string' || !/^[a-z]{3}$/i.test(value)) return null;
-  const code = value.toUpperCase();
-  return airports.find(entry => entry.code === code) ?? null;
-}
 
 export default async function TravelResourcesPage({ searchParams }: {
   searchParams: { stop?: string | string[]; airport?: string | string[]; map?: string | string[] };
@@ -70,7 +49,7 @@ export default async function TravelResourcesPage({ searchParams }: {
   const initialAirport = airportFromQuery(searchParams.airport);
   const guide = mapGuides.find(item => item.id === searchParams.map);
   const mapPlace = guide?.place ?? defaultCity;
-  const cityAirports = nearbyAirports(mapPlace, airports).map(item => item.airport);
+  const cityAirports = airportsNear(mapPlace);
   const initialPlace = stops.find(place => place.id === searchParams.stop) ?? mapPlace;
   return (
     <main className={s.main}>

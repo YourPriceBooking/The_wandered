@@ -5,10 +5,11 @@ import * as L from 'leaflet';
 import type { Airport } from '@/utils/airports';
 import type { Place } from '@/utils/weatherCities';
 import { mapGuides, type MapGuide } from '@/utils/mapGuides';
+import { airportHref } from '@/utils/resourcePaths';
 import { routePoints } from '@/utils/tripMap';
 import s from './TripCanvas.module.scss';
 
-function pin(layers: L.LayerGroup, point: L.LatLngTuple, label: string, name: string, airport = false) {
+function pin(layers: L.LayerGroup, point: L.LatLngTuple, label: string, name: string, airport?: string) {
   const badge = document.createElement('span');
   badge.textContent = label;
   const icon = L.divIcon({
@@ -22,7 +23,7 @@ function pin(layers: L.LayerGroup, point: L.LatLngTuple, label: string, name: st
   content.textContent = name;
   if (airport) {
     const link = document.createElement('a');
-    link.href = '/travel-resources?airport=' + label + '#live-flights-map';
+    link.href = airport;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = 'Check ' + label + ' flight boards ↗';
@@ -134,11 +135,12 @@ type Props = GuideActions & {
   from: Place;
   to?: Place;
   airports: Airport[];
+  standalone: boolean;
   overview: boolean;
   selectedGuide?: MapGuide;
 };
 
-export default function TripCanvas({ from, to, airports, overview, selectedGuide, onGuideOpen, onGuideRead }: Props) {
+export default function TripCanvas({ from, to, airports, standalone, overview, selectedGuide, onGuideOpen, onGuideRead }: Props) {
   const callbacks = useRef({ onGuideOpen, onGuideRead });
   useEffect(() => { callbacks.current = { onGuideOpen, onGuideRead }; }, [onGuideOpen, onGuideRead]);
   const nearby = overview || selectedGuide || to ? undefined : airports;
@@ -193,7 +195,7 @@ export default function TripCanvas({ from, to, airports, overview, selectedGuide
         const lon = airport.lon + 360 * Math.round((from.lon - airport.lon) / 360);
         const point: L.LatLngTuple = [airport.lat, lon];
         points.push(point);
-        pin(layers, point, airport.code, airport.name, true);
+        pin(layers, point, airport.code, airport.name, airportHref(airport.code, standalone));
       }
     }
 
@@ -238,7 +240,7 @@ export default function TripCanvas({ from, to, airports, overview, selectedGuide
       guides.forEach(marker => marker.remove());
       view.removeLayer(layers);
     };
-  }, [from, to, nearby, overview, selectedGuide]);
+  }, [from, to, nearby, overview, selectedGuide, standalone]);
 
   useEffect(() => {
     if (!expanded) return;

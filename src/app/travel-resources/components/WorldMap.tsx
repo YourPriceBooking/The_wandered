@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { airportHref, resourcePaths } from '@/utils/resourcePaths';
 import { airportIndex, type Airport } from '@/utils/airports';
 import { mapGuides, type MapGuide } from '@/utils/mapGuides';
 import { openMapPin, readMapPopup, trackMap } from '@/utils/trackMap';
@@ -20,9 +21,7 @@ const TripCanvas = dynamic(() => import('./TripCanvas'), {
     ? 'Map unavailable. Use the OpenStreetMap link below.' : 'Loading map…'}</p>,
 });
 
-type Props = {
-  initialGuide?: MapGuide;
-  cityAirports: Airport[];
+type DashboardTools = {
   forecastCity: Place;
   weather: WeatherState;
   metric: boolean;
@@ -30,6 +29,12 @@ type Props = {
   showAirport: (airport: Airport) => void;
 };
 
+type Props = {
+  initialGuide?: MapGuide;
+  cityAirports: Airport[];
+} & ({ standalone: true } | ({ standalone?: false } & DashboardTools));
+
+const flightsPath = resourcePaths['live-flights-map'];
 const noMarkers: Airport[] = [];
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 function distance(km: number) {
@@ -54,12 +59,15 @@ function mapUrl(city: Place) {
     '#map=12/' + city.lat + '/' + city.lon;
 }
 
-function CityCard({ city, letter, now, airports, listFailed, forecastCity, weather, metric, showForecast, showAirport }: {
+function CityCard({ city, letter, now, airports, listFailed, dashboard }: {
   city: Place; letter: string; now: number; listFailed: boolean; airports?: ReturnType<typeof nearbyAirports>;
-} & Omit<Props, 'cityAirports' | 'initialGuide'>) {
-  const sharedWeather = city.id === forecastCity.id;
+  dashboard?: DashboardTools;
+}) {
+  const CityHeading = dashboard ? 'h3' : 'h2';
+  const metric = dashboard?.metric ?? false;
+  const sharedWeather = city.id === dashboard?.forecastCity.id ? dashboard.weather : undefined;
   const extra = useForecast(now && !sharedWeather ? city : undefined);
-  const { forecast, failed } = sharedWeather ? weather : extra;
+  const { forecast, failed } = sharedWeather ?? extra;
   const hour = forecast?.hours.find(h => Date.parse(h.time) >= now && Date.parse(h.time) < now + 3600000);
   const units = metric ? '°C' : '°F';
   const clock = now ? new Intl.DateTimeFormat('en-US', {
@@ -68,33 +76,44 @@ function CityCard({ city, letter, now, airports, listFailed, forecastCity, weath
   }).format(now) : '';
   return (
     <article className={s.card} aria-label={letter + ' · ' + city.name}>
-      <h3><span className={s.badge}>{letter}</span>{city.name}</h3>
+      <CityHeading><span className={s.badge}>{letter}</span>{city.name}</CityHeading>
       <p>{[city.region, city.country].filter(Boolean).join(', ')}</p>
       {now > 0 && <>
         <strong>{clock}</strong>
         <p>{difference(timeDifference(Intl.DateTimeFormat().resolvedOptions().timeZone, city.timezone, now), 'your location')}</p>
+      </>}
+      {(now > 0 || !dashboard) && (
         <div className={s.forecast}>
-          {hour && forecast && now - Date.parse(forecast.updated) < 12 * 3600000
+          {now > 0 && (hour && forecast && now - Date.parse(forecast.updated) < 12 * 3600000
             ? <span>Next hour · <b>{Math.round(metric ? hour.temp : 32 + hour.temp * 1.8)}{units}</b>
               {' '}{conditions(hour.symbol)}</span>
-            : (forecast || failed) ? 'Forecast unavailable' : 'Loading forecast…'}
-          <button type="button" aria-label={'7-day forecast for ' + city.name}
-            onClick={() => { trackMap('map_action', 'forecast'); showForecast({ ...city }); jumpTo('global-weather'); }}>
-            7-day forecast ↑
-          </button>
+            : (forecast || failed) ? 'Forecast unavailable' : 'Loading forecast…')}
+          {dashboard ? (
+            <button type="button" aria-label={'7-day forecast for ' + city.name}
+              onClick={() => { trackMap('map_action', 'forecast'); dashboard.showForecast({ ...city }); jumpTo('global-weather'); }}>
+              7-day forecast ↑
+            </button>
+          ) : (
+            <a href={resourcePaths['global-weather'] + '?stop=' + encodeURIComponent(city.id)}
+              aria-label={'7-day forecast for ' + city.name} onClick={() => trackMap('map_action', 'forecast')}
+              onAuxClick={e => { if (e.button === 1) trackMap('map_action', 'forecast'); }}>
+              7-day forecast →
+            </a>
+          )}
         </div>
-      </>}
+      )}
       <div className={s.airports}>
         <b>Nearby airports</b>
         {airports?.length ? <div>{airports.map(({ airport, km }) =>
           <a key={airport.code} title={airport.name + ' · ' + distance(km)}
             aria-label={airport.code + ' flight boards, ' + airport.name + ', ' + distance(km)}
-            href={'/travel-resources?airport=' + airport.code + '#live-flights-map'}
+            href={airportHref(airport.code, !dashboard)}
+            onAuxClick={event => { if (event.button === 1) trackMap('map_action', 'airport'); }}
             onClick={event => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-              event.preventDefault();
               trackMap('map_action', 'airport');
-              showAirport(airport);
+              if (!dashboard || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              event.preventDefault();
+              dashboard.showAirport(airport);
               jumpTo('live-flights-map');
             }}>
             {airport.code}<small>{metric ? number.format(km) + ' km' : number.format(km / 1.609344) + ' mi'}</small>
@@ -106,18 +125,22 @@ function CityCard({ city, letter, now, airports, listFailed, forecastCity, weath
 }
 
 // Keep the selected guide shareable without reloading the flight and weather tools.
-function updateMapLink(guide?: MapGuide) {
+function updateMapLink(standalone: boolean, guide?: MapGuide) {
   const url = new URL(window.location.href);
   if (guide) {
     url.searchParams.set('map', guide.id);
-    url.hash = 'explore-world-map';
+    url.hash = standalone ? '' : 'explore-world-map';
   } else if (url.searchParams.has('map')) {
     url.searchParams.delete('map');
   } else return;
   window.history.replaceState(null, '', url);
 }
 
-export default function WorldMap({ initialGuide, cityAirports, ...tools }: Props) {
+export default function WorldMap(props: Props) {
+  const { initialGuide, cityAirports, standalone = false } = props;
+  const dashboard = props.standalone ? undefined : props;
+  const MapHeading = standalone ? 'h1' : 'h2';
+  const GroupHeading = standalone ? 'h2' : 'h3';
   const initialCity = initialGuide?.place ?? defaultCity;
   const [from, setFrom] = useState(initialCity);
   const [selectedGuide, setSelectedGuide] = useState(initialGuide);
@@ -134,7 +157,7 @@ export default function WorldMap({ initialGuide, cityAirports, ...tools }: Props
     setTo(undefined);
     // A second click should reopen a popup the reader previously closed.
     setSelectedGuide({ ...guide });
-    updateMapLink(guide);
+    updateMapLink(standalone, guide);
     trackMap('map_guide_open', source, guide);
     requestAnimationFrame(() => {
       canvas.current?.focus({ preventScroll: true });
@@ -144,7 +167,7 @@ export default function WorldMap({ initialGuide, cityAirports, ...tools }: Props
 
   function choose(city: Place, field: 'from' | 'to') {
     setSelectedGuide(undefined);
-    updateMapLink();
+    updateMapLink(standalone);
     if (field === 'from') setFrom(city);
     else setTo(city);
     trackMap('map_city_select', field);
@@ -202,7 +225,9 @@ export default function WorldMap({ initialGuide, cityAirports, ...tools }: Props
     <section id="explore-world-map" aria-labelledby="explore-world-map-title" className={s.world}>
       <noscript><style>{`.${s.heading} button, .${s.search} { display: none; }`}</style></noscript>
       <div className={s.heading}>
-        <h2 id="explore-world-map-title" className={shared.title}>Interactive World Map &amp; Distance Calculator</h2>
+        <MapHeading id="explore-world-map-title" className={standalone ? shared.headerTitle : shared.title}>
+          Interactive World Map &amp; Distance Calculator
+        </MapHeading>
         <button type="button" onClick={() => {
           trackMap('map_action', overview ? 'back' : 'overview');
           setOverview(!overview);
@@ -236,31 +261,34 @@ export default function WorldMap({ initialGuide, cityAirports, ...tools }: Props
       </div>
       <div className={s.layout}>
         <div className={s.canvas} ref={canvas} tabIndex={-1}>
-          {active ? <TripCanvas from={from} to={to} airports={markers} overview={overview}
+          {active ? <TripCanvas standalone={standalone} from={from} to={to} airports={markers} overview={overview}
             selectedGuide={selectedGuide} onGuideOpen={openMapPin} onGuideRead={readMapPopup} /> :
             <div className={s.placeholder}><noscript>Enable JavaScript to search and compare cities or open the map below.</noscript></div>}
         </div>
         {overview ? <div className={s.locations}>
-          <h3>Explore a place</h3>
+          <GroupHeading>Explore a place</GroupHeading>
           {mapGuides.map(guide => <button type="button" key={guide.id} onClick={() => pickGuide(guide, 'overview')}>
             <span>{guide.label}<small>{guide.place.region || guide.place.country}</small></span>
             <span aria-hidden="true">→</span>
           </button>)}
         </div> : <div className={s.cards}>
-          <CityCard key={from.id} city={from} letter="A" now={now} listFailed={failed} airports={options.start} {...tools} />
-          {to && <CityCard key={to.id === from.id ? 'repeat' : to.id} city={to} letter="B" now={now} listFailed={failed} airports={options.end} {...tools} />}
+          <CityCard key={from.id} city={from} letter="A" now={now} listFailed={failed} airports={options.start} dashboard={dashboard} />
+          {to && <CityCard key={to.id === from.id ? 'repeat' : to.id} city={to} letter="B" now={now} listFailed={failed} airports={options.end} dashboard={dashboard} />}
           {needDirectory && failed && <button type="button" onClick={() => setFailed(false)}>Retry airport list</button>}
         </div>}
       </div>
       <div className={s.links}>
-        <a href="#live-flights-map" onClick={() => trackMap('map_action', 'flights')}>Check flight status ↑</a>
+        <a href={standalone ? flightsPath : '#live-flights-map'} onClick={() => trackMap('map_action', 'flights')}
+          onAuxClick={event => { if (event.button === 1) trackMap('map_action', 'flights'); }}>
+          Check flight status {standalone ? '→' : '↑'}
+        </a>
         {!overview && <a href={mapUrl(from)} target="_blank" rel="noopener noreferrer">Open {from.name} in OpenStreetMap ↗</a>}
         {!overview && to && <a href={mapUrl(to)} target="_blank" rel="noopener noreferrer">Open {to.name} in OpenStreetMap ↗</a>}
       </div>
       <p className={s.credit}>Airport distances are measured from the selected locations. Select a code for delays and flight boards.
         {' '}Cities by <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
         airports by <a href="https://ourairports.com/data/">OurAirports</a>, forecasts by <a href="https://api.met.no/">MET Norway</a>.</p>
-      <GuideList pickGuide={pickGuide} />
+      <GuideList pickGuide={pickGuide} standaloneMap={standalone} />
     </section>
   );
 }

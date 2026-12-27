@@ -64,7 +64,7 @@
   color: var(--pine);
   padding: 17px 20px;
   div { position: relative; z-index: 1; max-width: 70%; overflow-wrap: anywhere; }
-  h3 { font: 700 27px/1.15 Georgia, serif; }
+  h2, h3 { font: 700 27px/1.15 Georgia, serif; }
   p { margin: 4px 0; font-size: 15px; }
   small { font-size: 13px; color: #41564b; }
   svg { position: absolute; right: 0; bottom: 0; width: 38%; max-height: 100%; mask-image: linear-gradient(to right, transparent, black 28%); }
@@ -119,7 +119,7 @@
   .reading svg { width: 35px; height: 34px; }
   .destination {
     padding: 14px;
-    h3 { font-size: 22px; }
+    h2, h3 { font-size: 22px; }
     svg { width: 35%; }
   }
   .reading {

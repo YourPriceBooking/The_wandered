@@ -140,3 +140,29 @@
   line-height: 1.6;
   color: #545c66;
 }
+
+.toolPage {
+  width: min(1080px, calc(100% - 64px));
+  margin: 12px auto 40px;
+  color: #202622;
+  .breadcrumbs ol { flex-wrap: wrap; row-gap: 0; }
+  @media (max-width: 640px) {
+    width: calc(100% - 32px);
+    .breadcrumbs ol { column-gap: 7px; }
+    .breadcrumbs li + li::before { margin-right: 7px; }
+  }
+}
+
+.guideIntro {
+  margin: 12px 0 22px;
+  max-width: 82ch;
+  line-height: 1.6;
+}
+
+.moreTools {
+  text-align: center;
+  margin-top: 40px;
+  @media (max-width: 700px) {
+    .shortcuts a { flex-basis: 40%; }
+  }
+}

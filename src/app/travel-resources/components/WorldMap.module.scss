@@ -112,7 +112,7 @@
   padding: 14px;
   line-height: 1.35;
   font-size: 14px;
-  h3 {
+  h2, h3 {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -123,7 +123,7 @@
   strong { font-size: 15px; margin-top: 5px; }
   &:only-child {
     gap: 6px;
-    h3 { font-size: 26px; }
+    h2, h3 { font-size: 26px; }
     strong { margin-top: 12px; font-size: 17px; }
     .forecast { flex-direction: column; margin: 6px 0; font-size: 16px; }
     .airports { padding-top: 16px; }
@@ -136,7 +136,7 @@
   gap: 4px 12px;
   button, a { font-weight: 600; color: #8d3716; text-decoration: underline; text-underline-offset: 3px; }
 }
-.forecast { margin-top: 2px; button { padding: 3px 0; } }
+.forecast { margin-top: 2px; button, a { padding: 3px 0; } }
 .airports {
   border-top: 1px solid #d9e1d6;
   padding-top: 6px;
@@ -187,7 +187,7 @@
   flex-wrap: wrap;
   margin-bottom: 12px;
   gap: 10px;
-  h2 { margin-bottom: 0; }
+  h1, h2 { margin-bottom: 0; }
   button {
     padding: 0 16px;
     min-height: 44px;
@@ -208,7 +208,7 @@
   border-radius: 12px;
   padding: 12px 18px;
   color: var(--pine);
-  h3 { font: 700 21px/1.35 Georgia, serif; padding-bottom: 8px; }
+  h2, h3 { font: 700 21px/1.35 Georgia, serif; padding-bottom: 8px; }
   button {
     display: flex;
     align-items: center;
@@ -227,6 +227,6 @@
   @media (min-width: 560px) and (max-width: 850px) {
     grid-template-columns: 1fr 1fr;
     column-gap: 24px;
-    h3 { grid-column: 1 / -1; }
+    h2, h3 { grid-column: 1 / -1; }
   }
 }

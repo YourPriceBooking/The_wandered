@@ -7,6 +7,7 @@
 }
 
 .heading {
+  a:hover, a:focus-visible { color: #a33f17; text-decoration: underline; text-underline-offset: 4px; }
   font: 700 24px/1.15 Georgia, serif;
   letter-spacing: -.028em;
 
