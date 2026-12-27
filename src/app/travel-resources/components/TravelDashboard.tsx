@@ -8,6 +8,7 @@ import FlightMap from './FlightMap';
 import WeatherWidget from './WeatherWidget';
 import WorldMap from './WorldMap';
 import { useForecast } from './useForecast';
+import PlanYourTrip from './PlanYourTrip';
 
 // Only an explicit link from the map changes a different tool's selection.
 // The comparison, airline and flight number stay mounted while moving around.
@@ -26,6 +27,7 @@ export default function TravelDashboard({ initialGuide, initialAirport, initialP
       {children}
       <WorldMap initialGuide={initialGuide} cityAirports={cityAirports} forecastCity={place} weather={weather} metric={metric}
         showForecast={setPlace} showAirport={setAirport} />
+      <PlanYourTrip current="resources" dashboard={{ airport, place, weather, metric }} />
     </>
   );
 }

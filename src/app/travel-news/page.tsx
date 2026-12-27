@@ -7,7 +7,7 @@ import { archiveHref, FIRST_CARDS, newsAddress, type NewsQuery } from '@/utils/n
 import { archivePath, newsPolicyPath } from '@/utils/travelNews';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import { archiveDescription, archiveSchema, archiveTitle, heroImage, newsDate, updatesPath } from '@/utils/newsArchive';
-import ArchiveTools from './ArchiveTools';
+import PlanYourTrip from '../travel-resources/components/PlanYourTrip';
 import ArchiveList, { ArchiveFilters } from './ArchiveList';
 import { ReportLink } from './NewsLinks';
 import Trail from './Trail';
@@ -84,7 +84,7 @@ export default async function TravelNewsPage({ searchParams }: Props) {
         <ol className={a.medium} start={FIRST_CARDS + 1}>{features.slice(FIRST_CARDS)}</ol>
       )}
       <ArchiveList key={path} initial={{ rows, remaining }} start={start + cards.length} page={page} filter={filter} />
-      <ArchiveTools />
+      <PlanYourTrip current="travel-news-trends" />
     </main>
   );
 }

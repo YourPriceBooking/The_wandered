@@ -421,6 +421,25 @@ for (const [country, language, updated] of [['usa','en','Updated'],['ukraine','u
 
 const resourcePages = ['/live-flights-map', '/global-weather', '/travel-news', '/explore-world-map', '/travel-guides'];
 
+function checkTripTools(d, current) {
+  const blocks = d.querySelectorAll('main section[aria-labelledby="plan-trip"]');
+  assert.equal(blocks.length, 1);
+  const tools = blocks[0];
+  assert.equal(tools.querySelector('h2#plan-trip').textContent, 'Plan your trip');
+  const links = [...tools.querySelectorAll('nav[aria-label="Travel tools and guides"] a')];
+  assert.deepEqual(links.map(link => link.getAttribute('href')), resourcePages.filter(path => path !== current));
+  assert.ok(links.every(link => link.querySelector('b').textContent.trim()));
+  assert.equal(tools.querySelectorAll('a[href="/travel-resources"]').length, current === '/travel-resources' ? 0 : 1);
+  assert.equal(tools.querySelectorAll('a[href="https://api.met.no/"]').length, current === '/global-weather' ? 0 : 1);
+  assert.equal(tools.querySelectorAll('a[href="https://ourairports.com/data/"]').length, current === '/live-flights-map' ? 0 : 1);
+  assert.ok(tools.querySelector('#trip-search[hidden]'));
+  const buttons = [...tools.querySelectorAll('button[aria-controls="trip-search"][aria-expanded="false"]')];
+  assert.deepEqual(buttons.map(button => button.firstChild.textContent), [
+    ...(current === '/live-flights-map' ? [] : ['Find airport']),
+    ...(current === '/global-weather' ? [] : ['Find city']),
+  ]);
+}
+
 test('each standalone resource has its own indexable page and share preview with a direct route back to the hub', async () => {
   const { canonicalArticleUrl } = loadTs('src/utils/articleUrl.ts');
   const headings = [
@@ -460,8 +479,7 @@ test('each standalone resource has its own indexable page and share preview with
         assert.equal(web.description, d.querySelector('meta[name="description"]').content);
         descriptions.add(web.description);
         assert.deepEqual(trail.itemListElement.map(el => el.item), ['https://www.thewandered.com/', 'https://www.thewandered.com/travel-resources', url]);
-        assert.deepEqual([...d.querySelectorAll('main nav[aria-label="Travel tools and guides"] a')].map(a => a.getAttribute('href')),
-          resourcePages.filter(item => item !== path));
+        checkTripTools(d, path);
         assert.ok(d.getElementById(section));
         for (const other of ['global-weather', 'live-flights-map', 'explore-world-map', 'travel-news-trends']) {
           if (other !== section) assert.equal(d.getElementById(other), null);
@@ -591,6 +609,7 @@ test('travel shortcuts, named sections and practical answers are usable without 
     const shortcuts = d.querySelector('main header nav[aria-label]');
     const links = [...shortcuts.querySelectorAll('a[href]')];
     assert.deepEqual(links.map(a => a.getAttribute('href')), resourcePages);
+    checkTripTools(d, '/travel-resources');
     for (const [id, tag, title] of expected) {
       const sections = d.querySelectorAll('#' + id);
       assert.equal(sections.length, 1);
@@ -777,10 +796,7 @@ test('Travel News HTML, archive links and structured data agree on each slice wi
         i === 1 ? undefined : i === 2 ? '/travel-news' : '/travel-news?page=' + (i - 1));
       path = d.querySelector('main a[rel="next"]')?.getAttribute('href');
       assert.equal(path, seen.length < publishedNews.length ? '/travel-news?page=' + (i + 1) : undefined);
-      const tools = d.querySelector('main section[aria-labelledby="plan-trip"]');
-      for (const url of ['/travel-resources', '/live-flights-map', '/global-weather', '/explore-world-map', '/travel-guides']) {
-        assert.ok(tools.querySelector('a[href="' + url + '"]'), url);
-      }
+      checkTripTools(d, '/travel-news');
     } finally { dom.window.close(); }
   }
   assert.equal(seen.length, publishedNews.length);
@@ -1564,8 +1580,11 @@ for (const section of ['', 'ukraine', 'poland', 'usa', 'canada', 'australia', 's
     assert.equal(pinned.querySelector('[class*="desktopNav"]'), null, 'Desktop navigation remains in document flow');
     assert.equal(d.querySelectorAll('[class*="countryPanel"] a').length, 6);
     const tools = [...d.querySelectorAll('[class*="toolLinks"] a')];
-    assert.deepEqual(tools.map(a => a.getAttribute('href')), resourcePages.slice(0, 4));
-    tools.forEach((tool, i) => {
+    assert.deepEqual(tools.map(a => a.getAttribute('href')), resourcePages);
+    assert.equal(tools.at(-1).querySelector('span').textContent,
+      section === 'ukraine' ? 'Путівники' : section === 'poland' ? 'Przewodniki' : 'Travel Guides');
+    // The illustrated sidebar has four travel scenes and one Game Zone card.
+    tools.slice(0, 4).forEach((tool, i) => {
       assert.equal(shortcuts[i].getAttribute('href'), tool.getAttribute('href'));
       assert.equal(shortcuts[i].querySelector('span > span').textContent, tool.querySelector('span').textContent);
     });

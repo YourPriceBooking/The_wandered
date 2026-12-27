@@ -1,11 +1,21 @@
-.tools {
+// Scope all rules to the widget. A separate stylesheet keeps news archive styles off the dashboard.
+.plan-trip {
+  --pine: #243f33;
+  --rust: #963612;
+  --muted: #526357;
+  --line: #d9e0d5;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
   background: #eff2eb;
   margin-top: 48px;
   padding: 28px;
   border-radius: 14px;
+  &.plan-trip--hub { margin-top: 0; }
+  :focus-visible { outline: 3px solid #aa471c; outline-offset: 3px; }
+  h2, h3 { font: bold 18px/1.15 Georgia, serif; letter-spacing: -.015em; color: var(--pine); }
 }
 
-.tools .heading {
+.plan-trip .plan-trip__heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -17,15 +27,16 @@
   a:hover { text-decoration: underline; }
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.plan-trip__cards {
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  @media (max-width: 950px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.tools .card {
+.plan-trip .plan-trip__card {
   --inset: 18px;
+  flex: 1 1 174px;
+  min-width: 0;
   position: relative;
   display: flex;
   a {
@@ -38,7 +49,8 @@
     text-decoration: none;
     font-size: 14px;
     &:hover { border-color: var(--rust); }
-    span { color: var(--muted); }
+    span { color: var(--muted); text-wrap: pretty; }
+    time { display: inline-block; }
   }
   b { display: block; font: 700 19px/1.2 Georgia, serif; margin: 15px 0 5px; }
   svg:first-child {
@@ -51,7 +63,7 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .cover, .map {
+  .plan-trip__cover, .plan-trip__map {
     position: absolute;
     right: var(--inset);
     top: calc(var(--inset) - 3px);
@@ -60,7 +72,7 @@
     border-radius: 6px;
     object-fit: cover;
   }
-  .map {
+  .plan-trip__map {
     fill: var(--rust);
     color: var(--rust);
     background: #eff3ee;
@@ -89,7 +101,7 @@
   }
 }
 
-.tools .search {
+.plan-trip .plan-trip__search {
   max-width: 550px;
   margin: 18px auto;
   h3 { font-size: 18px; margin-bottom: 8px; }
@@ -106,13 +118,32 @@
   button { color: white; background: var(--pine); cursor: pointer; }
 }
 
-.sources { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.plan-trip__sources {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+  a { color: var(--pine); text-decoration: underline; text-underline-offset: 3px; }
+  a:hover { color: var(--rust); }
+}
+
+@media (min-width: 1040px) {
+  .plan-trip--hub .plan-trip__card {
+    --inset: 14px;
+    a { font-size: 13px; }
+  }
+}
+
+@media (min-width: 741px) and (max-width: 1039px) {
+  .plan-trip .plan-trip__card { flex-basis: 40%; }
+  .plan-trip--hub .plan-trip__card { flex-basis: 30%; }
+}
 
 @media (max-width: 740px) {
-  .tools { padding: 18px 14px; margin-top: 34px; }
-  .tools .heading { margin-bottom: 12px; }
-  .grid { gap: 8px; }
-  .tools .card {
+  .plan-trip { padding: 18px 14px; margin-top: 34px; }
+  .plan-trip .plan-trip__heading { margin-bottom: 12px; }
+  .plan-trip__cards { gap: 8px; }
+  .plan-trip .plan-trip__card {
+    flex-basis: calc(50% - 4px);
     --inset: 12px;
     a { font-size: 13px; }
     b { font-size: 17px; }
@@ -122,12 +153,12 @@
 }
 
 @media (max-width: 389px) {
-  .tools .card {
+  .plan-trip .plan-trip__card {
     --inset: 10px;
     button { gap: 3px; font-size: 12px; }
   }
 }
 
 @media (max-width: 350px) {
-  .tools .card button span { display: none; }
+  .plan-trip .plan-trip__card button span { display: none; }
 }

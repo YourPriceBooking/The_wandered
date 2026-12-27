@@ -29,8 +29,6 @@ const copy = {
 export default function ExploreLayout({ path, lead, sectionHighlights, children }: {
   path: string; lead?: ReactNode; sectionHighlights?: ReactNode; children?: ReactNode;
 }) {
-  if (path === '/travel-resources') return <div className={s.layout}>{lead}{children}</div>;
-
   const labels = copy[documentLanguage(path)];
   const navigation = getHeaderCopy(path.split('/')[1]);
   return (

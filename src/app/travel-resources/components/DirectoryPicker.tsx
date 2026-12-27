@@ -9,6 +9,7 @@ const pageSize = 40;
 interface Props<T> {
   kind: 'airport' | 'airline';
   focusOnMount?: boolean;
+  idPrefix?: string;
   Heading: 'h2' | 'h3';
   label: string;
   placeholder: string;
@@ -23,9 +24,10 @@ interface Props<T> {
 }
 
 export default function DirectoryPicker<T extends { code: string; name: string }>({
-  kind, focusOnMount, Heading, label, placeholder, empty, disambiguate, buildIndex, find, details, selection, choose, children,
+  kind, focusOnMount, idPrefix = '', Heading, label, placeholder, empty, disambiguate, buildIndex, find, details, selection, choose, children,
 }: Props<T>) {
-  const id = 'flight-' + kind;
+  const id = idPrefix + 'flight-' + kind;
+  const optionPrefix = idPrefix + kind + '-';
   const [ready, setReady] = useState(false);
   const [index, setIndex] = useState<T[]>([]);
   const [failed, setFailed] = useState(false);
@@ -94,8 +96,8 @@ export default function DirectoryPicker<T extends { code: string; name: string }
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}>
         <input ref={input} type="search" id={id} autoComplete="off" spellCheck={false}
-          role="combobox" aria-autocomplete="list" aria-controls={kind + '-list'} aria-expanded={open}
-          aria-activedescendant={open && active >= 0 ? kind + '-' + matches[active]?.code : undefined}
+          role="combobox" aria-autocomplete="list" aria-controls={optionPrefix + 'list'} aria-expanded={open}
+          aria-activedescendant={open && active >= 0 ? optionPrefix + matches[active]?.code : undefined}
           placeholder={placeholder} maxLength={96}
           value={!open && selection ? selection : text}
           onFocus={() => search(selection ? '' : text)}
@@ -127,13 +129,13 @@ export default function DirectoryPicker<T extends { code: string; name: string }
               <p>{typeof empty === 'function' ? empty(text) : empty}</p> :
               ambiguous ? <p>Shared code. Choose your airline from the list.</p> : null}
           </div>
-          <ul ref={list} id={kind + '-list'} role="listbox" aria-label={kind === 'airport' ? 'Airports worldwide' : 'Airlines worldwide'}
+          <ul ref={list} id={optionPrefix + 'list'} role="listbox" aria-label={kind === 'airport' ? 'Airports worldwide' : 'Airlines worldwide'}
             onScroll={event => {
               const el = event.currentTarget;
               if (el.scrollTop + el.clientHeight > el.scrollHeight - 120) setLimit(n => n + pageSize);
             }}>
             {open && matches.slice(0, limit).map((item, i) => (
-              <li key={item.code} id={kind + '-' + item.code} role="option" aria-selected={active === i}
+              <li key={item.code} id={optionPrefix + item.code} role="option" aria-selected={active === i}
                 aria-setsize={matches.length} aria-posinset={i + 1}
                 onMouseDown={event => event.preventDefault()} onClick={() => select(item)}>
                 <b>{item.code}</b><div>{item.name}<small>{details(item)}</small></div>
