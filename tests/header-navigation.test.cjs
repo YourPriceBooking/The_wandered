@@ -9,7 +9,7 @@ const { JSDOM } = require('jsdom');
 const load = require('./helpers/load-ts.cjs');
 const navigation = load('src/defaultData/headerNavigation.ts');
 const { getHeaderCopy } = navigation;
-const toolPaths = ['/live-flights-map', '/global-weather', '/travel-news', '/explore-world-map'];
+const toolPaths = ['/live-flights-map', '/global-weather', '/travel-news', '/explore-world-map', '/travel-guides'];
 const sharedRoutes = {
   '@/defaultData/headerNavigation': navigation,
   'next/link': ({ children, ...props }) => React.createElement('a', { ...props, prefetch: undefined }, children),
@@ -57,6 +57,9 @@ for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 
       assert.equal(d.querySelector('.toolsLabel').getAttribute('href'), '/travel-resources');
       assert.deepEqual(tools.map(a => a.getAttribute('href')), toolPaths);
       tools.forEach((tool, i) => assert.ok(tool.textContent.includes(copy.toolNames[i])));
+      const guide = tools.at(-1);
+      assert.equal(guide.querySelector('span').textContent, { en: 'Travel Guides', uk: 'Путівники', pl: 'Przewodniki' }[copy.lang]);
+      assert.ok(guide.querySelector('svg[aria-hidden="true"] path[d]'));
     }
     const destinations = [...d.querySelectorAll('.countryPanel a')];
     assert.equal(destinations.length, 6);
@@ -80,11 +83,11 @@ for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 
     if (route === 'wandered-posts') assert.equal(current.length, 0);
     else {
       assert.equal(current.length, 1);
-      const expected = route === 'travel-guides' ? '/travel-resources' : route.startsWith('travel-news/') ? '/travel-news'
+      const expected = route.startsWith('travel-news/') ? '/travel-news'
         : onArticle ? (route.includes('/') ? '/' + section : '/') : pathname;
       assert.equal(current[0].getAttribute('href'), expected);
       assert.equal(current[0].getAttribute('aria-current'), expected === pathname ? 'page' : 'location');
-      if (route !== 'travel-resources' && (toolPaths.includes(expected) || route === 'travel-guides')) {
+      if (toolPaths.includes(expected)) {
         const desktop = d.querySelectorAll('.tools [aria-current]');
         assert.equal(desktop.length, 1);
         assert.equal(desktop[0].getAttribute('href'), expected);
@@ -98,10 +101,13 @@ for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 
 }
 
 test('all dashboard shortcuts have standalone destinations without JavaScript', () => {
-  const TravelNavigation = component('src/app/travel-resources/components/TravelNavigation.tsx', {});
+  const TravelNavigation = component('src/app/travel-resources/components/TravelNavigation.tsx', {
+    '@/utils/resourcePaths': load('src/utils/resourcePaths.ts'),
+    './tripSections': component('src/app/travel-resources/components/tripSections.tsx', {}),
+  });
   const dom = new JSDOM(renderToStaticMarkup(React.createElement(TravelNavigation)));
   const links = [...dom.window.document.querySelectorAll('nav[aria-label] a[href]')];
-  assert.deepEqual(links.map(link => link.getAttribute('href')), [...toolPaths, '/travel-guides']);
+  assert.deepEqual(links.map(link => link.getAttribute('href')), toolPaths);
   assert.ok(links.every(link => link.textContent.trim()));
   dom.window.close();
 });
@@ -168,7 +174,7 @@ test('menus and search close on Escape, outside press and route changes, restori
     assert.equal(panel.hidden, true);
     assert.equal(d.activeElement, toggle);
     d.addEventListener('click', event => { if (event.target.closest('a')) event.preventDefault(); });
-    for (const selector of ['.booking', 'a[href="/global-weather"]', 'a[href$="#game-zone"]']) {
+    for (const selector of ['.booking', 'a[href="/global-weather"]', 'a[href="/travel-guides"]', 'a[href$="#game-zone"]']) {
       await React.act(async () => summary.click());
       await React.act(async () => menu.querySelector(selector).click());
       assert.equal(menu.open, false);

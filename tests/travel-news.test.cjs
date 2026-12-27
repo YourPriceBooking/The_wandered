@@ -281,21 +281,29 @@ test('the server sends only the visible cards and compact public fields for the 
 
 test('archive GA4 events count native tool clicks once and exclude all lookup data', () => {
   const calls = [];
-  const { archiveTool, trackArchiveBatch } = load('src/utils/trackNews.ts', {
+  const analytics = {
     require: () => ({ sendGAEvent: (type, name, params) => calls.push([name, { ...params }]) }),
-  });
+  };
+  const { trackArchiveBatch } = load('src/utils/trackNews.ts', analytics);
+  const { tripLink } = load('src/utils/trackTrip.ts', analytics);
   const tools = ['flights', 'weather', 'map', 'guides', 'resources'];
   for (const action of tools) {
-    const bound = archiveTool(action);
+    const bound = tripLink('news', action);
     bound.onClick({ type: 'click', button: 0, defaultPrevented: true });
     bound.onAuxClick({ type: 'auxclick', button: 2 });
     bound.onClick({ type: 'click', button: 0, ctrlKey: true, currentTarget: { href: '?airport=PHL' } });
   }
   assert.deepEqual(calls, tools.map(action => ['news_tool_click', { tool: 'news', origin: 'archive', action }]));
-  archiveTool('map').onAuxClick({ type: 'auxclick', button: 1 });
+  tripLink('news', 'map').onAuxClick({ type: 'auxclick', button: 1 });
   assert.equal(calls.length, 6);
   trackArchiveBatch('Flights', 3, 7);
   assert.deepEqual(calls[6], ['news_archive_show_more', {
     tool: 'news', origin: 'archive', news_category: 'Flights', page_number: 3, stories_added: 7,
   }]);
+  for (const origin of tools) {
+    const bound = tripLink(origin, 'news');
+    bound.onClick({ type: 'click', button: 0, currentTarget: { href: '?stop=2643743' } });
+    bound.onAuxClick({ type: 'auxclick', button: 2 });
+  }
+  assert.deepEqual(calls.slice(7), tools.map(tool => ['travel_tool_click', { tool, origin: 'plan_trip', action: 'news' }]));
 });

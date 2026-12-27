@@ -10,10 +10,12 @@ type SearchProps = {
   field?: 'from' | 'to';
   selection?: string;
   focusOnMount?: boolean;
+  idPrefix?: string;
+  formLabel?: string;
 };
 
-export default function CitySearch({ choose, field, selection, focusOnMount }: SearchProps) {
-  const id = field ? 'map-' + field : 'weather';
+export default function CitySearch({ choose, field, selection, focusOnMount, idPrefix = '', formLabel }: SearchProps) {
+  const id = idPrefix + (field ? 'map-' + field : 'weather');
   const label = field ? field === 'from' ? 'From city' : 'To city' : 'Search for a city';
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
@@ -62,7 +64,7 @@ export default function CitySearch({ choose, field, selection, focusOnMount }: S
 
   const open = state !== 'idle';
   return (
-    <form role="search" aria-label={field ? label : 'Destination weather'} className={s.search}
+    <form role="search" aria-label={formLabel ?? (field ? label : 'Destination weather')} className={s.search}
       onBlur={e => {
         if (e.currentTarget.contains(e.relatedTarget)) return;
         search('');

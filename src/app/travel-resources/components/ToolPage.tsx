@@ -4,7 +4,7 @@ import { resourcePaths } from '@/utils/resourcePaths';
 import { pageMetadata, siteUrl, socialImage } from '@/utils/seoMetadata';
 import { breadcrumbStructuredData, publisher } from '@/utils/structuredData';
 import { guideCollection } from '@/utils/guideCollection';
-import TravelNavigation from './TravelNavigation';
+import PlanYourTrip from './PlanYourTrip';
 import s from '../Travel-resources.module.scss';
 
 const tools = {
@@ -62,10 +62,7 @@ export default function ToolPage({ id, children }: { id: Tool; children: ReactNo
         </ol>
       </nav>
       {children}
-      <section className={s.moreTools} aria-labelledby="more-tools">
-        <h2 id="more-tools" className={s.title}>More travel tools</h2>
-        <TravelNavigation exclude={id} />
-      </section>
+      <PlanYourTrip current={id} />
       <StructuredData value={webPage} />
       <StructuredData value={{ ...trail, '@id': url + '#breadcrumbs' }} />
       {places && <StructuredData value={places} />}

@@ -5,6 +5,8 @@ export const travelTools = [
   'explore-world-map',
 ] as const;
 
+export const headerTools = [...travelTools, 'map-guides'] as const;
+
 export { resourcePaths } from '@/utils/resourcePaths';
 
 const copy = {
@@ -29,7 +31,7 @@ const copy = {
     tools: 'Travel tools',
     placeholder: 'Search stories, places and guides',
     countryNames: { ukraine: 'Ukraine', poland: 'Poland', usa: 'USA', canada: 'Canada', australia: 'Australia', singapore: 'Singapore' },
-    toolNames: ['Live Flights Map', 'Global Weather', 'Travel News & Trends', 'Explore World Map'],
+    toolNames: ['Live Flights Map', 'Global Weather', 'Travel News & Trends', 'Explore World Map', 'Travel Guides'],
   },
   uk: {
     lang: 'uk',
@@ -52,7 +54,7 @@ const copy = {
     tools: 'Для подорожей',
     placeholder: 'Шукайте історії, місця та путівники',
     countryNames: { ukraine: 'Україна', poland: 'Польща', usa: 'США', canada: 'Канада', australia: 'Австралія', singapore: 'Сінгапур' },
-    toolNames: ['Карта польотів', 'Погода у світі', 'Туристичні новини', 'Карта світу'],
+    toolNames: ['Карта польотів', 'Погода у світі', 'Туристичні новини', 'Карта світу', 'Путівники'],
   },
   pl: {
     lang: 'pl',
@@ -75,7 +77,7 @@ const copy = {
     tools: 'W podróży',
     placeholder: 'Szukaj historii, miejsc i przewodników',
     countryNames: { ukraine: 'Ukraina', poland: 'Polska', usa: 'USA', canada: 'Kanada', australia: 'Australia', singapore: 'Singapur' },
-    toolNames: ['Mapa lotów na żywo', 'Pogoda na świecie', 'Wiadomości turystyczne', 'Mapa świata'],
+    toolNames: ['Mapa lotów na żywo', 'Pogoda na świecie', 'Wiadomości turystyczne', 'Mapa świata', 'Przewodniki'],
   },
 };
 export function getHeaderCopy(section: string) {

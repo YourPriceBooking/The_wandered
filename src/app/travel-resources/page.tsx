@@ -10,7 +10,6 @@ import { breadcrumbStructuredData, publisher } from '@/utils/structuredData';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import { defaultCity, stops } from '@/utils/weather';
 import StructuredData from '@/components/StructuredData/StructuredData';
-import ExploreLayout from '@/components/ExploreLayout/ExploreLayout';
 import TravelDashboard from './components/TravelDashboard';
 import TravelFaq from './components/TravelFaq';
 import TravelNavigation from './components/TravelNavigation';
@@ -53,7 +52,7 @@ export default async function TravelResourcesPage({ searchParams }: {
   const initialPlace = stops.find(place => place.id === searchParams.stop) ?? mapPlace;
   return (
     <main className={s.main}>
-      <ExploreLayout path="/travel-resources">
+      <div className={s.dashboard}>
         <nav className={s.breadcrumbs} aria-label="Breadcrumbs">
           <ol>
             <li><a href={breadcrumbs[0].url}>{breadcrumbs[0].name}</a></li>
@@ -84,7 +83,7 @@ export default async function TravelResourcesPage({ searchParams }: {
           Map, flight and weather data come from external services. Coverage and update frequency vary.
           If a tool does not load, use its source link above.
         </p>
-      </ExploreLayout>
+      </div>
     </main>
   );
 }

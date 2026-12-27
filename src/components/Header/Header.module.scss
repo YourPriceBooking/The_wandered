@@ -145,17 +145,17 @@
 }
 .toolLinks {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
   width: 100%;
-  max-width: 950px;
+  max-width: 1000px;
 }
 .toolLink {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
   min-height: 44px;
-  padding: 8px 16px;
+  padding: 8px 10px;
   border-left: 1px solid #d8dece;
   font-size: 12px;
   line-height: 1.45;
@@ -168,7 +168,6 @@
   }
 }
 .toolLink[aria-current] span:first-of-type,
-.toolsLabel[aria-current],
 .toolsHeading a[aria-current] {
   font-weight: 700;
   text-decoration: underline;
@@ -204,13 +203,14 @@
     display: none;
   }
   .toolLink {
-    padding-inline: 12px;
+    padding-inline: 6px;
   }
   .toolArrow {
     display: none;
   }
   .tools {
-    gap: 16px;
+    gap: 12px;
+    padding-inline: 12px;
   }
   .navLink {
     font-size: 13px;
@@ -357,7 +357,7 @@
     gap: 8px;
     .toolLink {
       min-height: 52px;
-      padding: 8px 10px;
+      padding-inline: 10px;
       gap: 8px;
       border: 1px solid var(--rule);
       border-radius: 8px;
@@ -365,6 +365,7 @@
       font-size: 14px;
       line-height: 1.35;
       overflow-wrap: anywhere;
+      &:last-child:nth-child(odd) { grid-column: 1 / -1; }
     }
   }
   .menuFooter {
