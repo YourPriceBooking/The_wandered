@@ -164,3 +164,20 @@ export async function searchCities(text: string): Promise<Place[]> {
 export async function forecastPlace(id: string) {
   return stops.find(stop => stop.id === id) ?? mapGuides.find(guide => guide.place.id === id)?.place ?? findCity(id);
 }
+
+// A reader can disambiguate suggestions in the city picker. An automatic article
+// link needs an exact name and a clear winner, or an explicit region in the title.
+export async function guideCity(query: string): Promise<Place | null> {
+  const name = normalize(query.split(',')[0]);
+  const matches = (await searchCities(query)).filter(p => normalize(p.name) === name);
+  if (!matches.length) return null;
+  if (matches.length === 1 && query.includes(',')) return matches[0];
+  const { data, ids } = await getIndex();
+  const population = (city: Place) => {
+    const offset = ids.get(Number(city.id))!;
+    return Number(data.toString('ascii', offset, data.indexOf(9, offset))) || 0;
+  };
+  const top = population(matches[0]);
+  if (top < 25000 || matches.slice(1).some(city => population(city) * 5 > top)) return null;
+  return matches[0];
+}

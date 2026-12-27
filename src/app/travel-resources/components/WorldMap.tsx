@@ -32,7 +32,7 @@ type DashboardTools = {
 type Props = {
   initialGuide?: MapGuide;
   cityAirports: Airport[];
-} & ({ standalone: true } | ({ standalone?: false } & DashboardTools));
+} & ({ standalone: true; initialPlace: Place } | ({ standalone?: false } & DashboardTools));
 
 const flightsPath = resourcePaths['live-flights-map'];
 const noMarkers: Airport[] = [];
@@ -125,15 +125,20 @@ function CityCard({ city, letter, now, airports, listFailed, dashboard }: {
 }
 
 // Keep the selected guide shareable without reloading the flight and weather tools.
-function updateMapLink(standalone: boolean, guide?: MapGuide) {
+function updateMapLink(standalone: boolean, guide?: MapGuide, city?: Place) {
   const url = new URL(window.location.href);
+  // On the shared dashboard, stop belongs to the separate weather widget.
+  if (standalone) {
+    if (city) url.searchParams.set('stop', city.id);
+    else url.searchParams.delete('stop');
+  }
   if (guide) {
     url.searchParams.set('map', guide.id);
     url.hash = standalone ? '' : 'explore-world-map';
-  } else if (url.searchParams.has('map')) {
+  } else {
     url.searchParams.delete('map');
-  } else return;
-  window.history.replaceState(null, '', url);
+  }
+  if (url.href !== window.location.href) window.history.replaceState(null, '', url);
 }
 
 export default function WorldMap(props: Props) {
@@ -141,7 +146,7 @@ export default function WorldMap(props: Props) {
   const dashboard = props.standalone ? undefined : props;
   const MapHeading = standalone ? 'h1' : 'h2';
   const GroupHeading = standalone ? 'h2' : 'h3';
-  const initialCity = initialGuide?.place ?? defaultCity;
+  const initialCity = props.standalone ? props.initialPlace : initialGuide?.place ?? defaultCity;
   const [from, setFrom] = useState(initialCity);
   const [selectedGuide, setSelectedGuide] = useState(initialGuide);
   const [overview, setOverview] = useState(false);
@@ -167,9 +172,14 @@ export default function WorldMap(props: Props) {
 
   function choose(city: Place, field: 'from' | 'to') {
     setSelectedGuide(undefined);
-    updateMapLink(standalone);
-    if (field === 'from') setFrom(city);
-    else setTo(city);
+    if (field === 'from') {
+      setFrom(city);
+      updateMapLink(standalone, undefined, city);
+    } else {
+      setTo(city);
+      // A catalog link still refers to A while comparing it with another city.
+      if (!standalone) updateMapLink(false);
+    }
     trackMap('map_city_select', field);
     if (field === 'to' || to) trackMap('map_compare', 'cities');
   }
@@ -242,7 +252,13 @@ export default function WorldMap(props: Props) {
           <CitySearch field="from" selection={from.name} choose={city => choose(city, 'from')} />
         </div>
         <button type="button" className={s.swap} aria-label="Swap cities" title="Swap cities"
-          disabled={!to} onClick={() => { if (to) { trackMap('map_action', 'swap'); setFrom(to); setTo(from); } }}>
+          disabled={!to} onClick={() => {
+            if (!to) return;
+            trackMap('map_action', 'swap');
+            setFrom(to);
+            setTo(from);
+            updateMapLink(standalone, undefined, to);
+          }}>
           <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true">
             <path d="M3 8h17l-5-5M21 16H4l5 5" />
           </svg>

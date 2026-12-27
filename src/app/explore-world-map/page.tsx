@@ -2,18 +2,23 @@ import 'leaflet/dist/leaflet.css';
 import { airportsNear } from '@/services/resourceAirports';
 import { mapGuides } from '@/utils/mapGuides';
 import { defaultCity } from '@/utils/weather';
+import { forecastPlace } from '@/utils/weatherCities';
 import WorldMap from '../travel-resources/components/WorldMap';
 import ToolPage, { toolMetadata } from '../travel-resources/components/ToolPage';
 import s from '../travel-resources/Travel-resources.module.scss';
 
 export const metadata = toolMetadata('explore-world-map');
 
-export default function MapPage({ searchParams }: { searchParams: { map?: string | string[] } }) {
+export default async function MapPage({ searchParams }: {
+  searchParams: { map?: string | string[]; stop?: string | string[] };
+}) {
   const guide = mapGuides.find(item => item.id === searchParams.map);
-  const cityAirports = airportsNear(guide?.place ?? defaultCity);
+  const { stop } = searchParams;
+  const place = guide?.place ?? (typeof stop === 'string' ? await forecastPlace(stop).catch(() => null) : null) ?? defaultCity;
   return (
     <ToolPage id="explore-world-map">
-      <WorldMap standalone initialGuide={guide} key={guide?.id} cityAirports={cityAirports} />
+      <WorldMap standalone initialGuide={guide} initialPlace={place} key={guide ? 'map-' + guide.id : place.id}
+        cityAirports={airportsNear(place)} />
       <section className={s.faq} aria-labelledby="map-help">
         <h2 className={s.title} id="map-help">Planning a route</h2>
         <details>
