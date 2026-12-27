@@ -4,9 +4,17 @@ The section at `/travel-resources#travel-news-trends` combines a compact list of
 
 ## Permanent reports
 
-The Archive link on Travel Resources and the Travel News footer link point to `/travel-news`. Each authored card links to one stable `/travel-news/<id>` report. The archive, the reports, internal links and citation links work without JavaScript. Topic filters change the visible list, keeping one canonical archive URL. Official headlines link directly to their publishers and never generate local pages or sitemap entries.
+The Archive link on Travel Resources and the Travel News footer link point to `/travel-news`. Each authored card links to one stable `/travel-news/<id>` report. The archive, the reports, internal links and citation links work without JavaScript. Topic links preserve the category in the URL and reset the reader to the first page. Official headlines link directly to their publishers and never generate local pages or sitemap entries.
 
 All published reports, including those retired from Travel Resources, belong to the standard XML sitemap. Unknown and unpublished IDs return HTTP 404 and noindex. The archive includes a CollectionPage and ItemList. Use `format: 'news'` for a dated announcement (NewsArticle) and `format: 'guide'` for a practical guide (Article). Both include breadcrumbs, the publication date, an editorial byline and linked sources. Tracking parameters resolve to the same clean canonical URL.
+
+## Reading older stories
+
+The archive starts with up to 21 stories in publication order. The first two have summaries, followed by six compact cards, three medium cards and ten text rows. Short editions omit empty sections. “Plan your trip” appears below the list with four tool links, airport and city lookup, and a link to all travel resources. The forecast loads when it comes into view. The flight map and weather map load only on their own pages.
+
+A normal click on “Show 50 more” appends up to 50 rows. The API reads the same public edition as the HTML and resumes after the last visible ID to handle insertions. If that ID disappears, refresh the archive. A failed request also offers a regular HTML link. The browser records the expanded depth and reading position in its history entry so Back can restore the list.
+
+Without JavaScript, or in a new tab, the link opens a server-rendered page. For instance, `/travel-news?page=2` contains stories 22–71, with a link back to the first page. Each unfiltered page has its own canonical URL, metadata, breadcrumbs and ItemList. Topic views such as `/travel-news?category=flights&page=2` allow following links and opt out of indexing. Page 1 redirects to the clean URL. Invalid or out-of-range pages return 404. Published articles retain their individual sitemap entries.
 
 ## Editorial transparency
 
@@ -81,6 +89,8 @@ Inspect GA4 DebugView after deployment. Use `tool = news` to isolate these event
 | news_archive_open | Open the archive from the feed or a story | origin |
 | news_article_open | Open a report from the feed, archive or related section | news_id, news_category, origin |
 | news_archive_filter | Change the archive category | news_category |
+| news_archive_show_more | Successfully append older stories | origin = archive, news_category, page_number, stories_added |
+| news_tool_click | Open a Plan your trip link | origin = archive, action = flights, weather, map, guides or resources |
 | news_show_more | Expand additional authored stories | news_category |
 | news_more_official | Expand additional official updates | news_category |
 | news_source_click | Open an announcement or official action | news_id, news_category, provider, action set to official for automated notices |

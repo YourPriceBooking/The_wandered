@@ -211,3 +211,91 @@ test('expired sale actions also leave the citations while permanent announcement
     }
   }
 });
+
+test('archive layout reserves 2 leads, 6 small, 3 medium, 10 rows and then 50 per page', () => {
+  const { archiveSlice, FIRST_CARDS, PHOTO_CARDS, NEWS_FIRST, NEWS_BATCH } = load('src/utils/newsPagination.ts');
+  assert.deepEqual([FIRST_CARDS, PHOTO_CARDS, NEWS_FIRST, NEWS_BATCH], [8, 11, 21, 50]);
+  for (const length of [0, 1, 2, 8, 9, 11, 12, 21, 22, 70, 71, 72, 121, 128, 521]) {
+    const stories = Array.from({ length }, (_, id) => ({ id: String(id) }));
+    const all = [];
+    for (let page = 1; ; page++) {
+      const batch = archiveSlice(stories, { filter: 'All News', page });
+      if (!batch) break;
+      assert.equal(batch.start, all.length);
+      assert.equal(batch.items.length, Math.min(length - all.length, page === 1 ? 21 : 50));
+      all.push(...batch.items);
+      assert.equal(batch.remaining, length - all.length);
+    }
+    assert.deepEqual(all, stories);
+  }
+});
+
+test('archive addresses use one category and positive canonical page numbers', () => {
+  const { archiveHref, newsAddress } = load('src/utils/newsPagination.ts');
+  assert.equal(archiveHref('All News', 1), '/travel-news');
+  assert.equal(archiveHref('All News', 2), '/travel-news?page=2');
+  assert.equal(archiveHref('National Parks', 2), '/travel-news?category=national-parks&page=2');
+  for (const filter of ['All News', ...newsCategories]) {
+    for (const page of [1, 2, 15]) {
+      const url = new URL(archiveHref(filter, page), 'https://www.thewandered.com');
+      assert.deepEqual({ ...newsAddress(Object.fromEntries(url.searchParams)) }, { filter, page });
+    }
+  }
+  for (const page of ['0', '-1', '', '01', '2.0', '2e1', '5e999', ' 1', '1234567890', ['2', '2']]) {
+    assert.equal(newsAddress({ page }), undefined);
+  }
+  for (const category of ['unknown', 'constructor', ['flights', 'flights'], 'all-news']) {
+    assert.equal(newsAddress({ category }), undefined);
+  }
+});
+
+test('category selection precedes slicing and cursors survive inserts without skipping or repeating stories', () => {
+  const { archiveSlice } = load('src/utils/newsPagination.ts');
+  const news = Array.from({ length: 155 }, (_, i) => ({ id: String(i), category: i % 2 ? 'Flights' : 'Destinations' }));
+  const flights = news.filter(item => item.category === 'Flights');
+  const addr = { filter: 'Flights', page: 2 };
+  const first = archiveSlice(news, { ...addr, page: 1 });
+  assert.deepEqual(first.items, flights.slice(0, 21));
+  assert.deepEqual(archiveSlice(news, addr).items, flights.slice(21, 71));
+  const shifted = [{ id: 'new', category: 'Flights' }, ...news];
+  const second = archiveSlice(shifted, addr, first.items.at(-1).id);
+  assert.deepEqual(second.items, flights.slice(21, 71));
+  assert.equal(second.remaining, 6);
+  assert.equal(archiveSlice(news, addr, 'withdrawn'), undefined);
+  assert.equal(archiveSlice(news, addr, '0'), undefined);
+  assert.equal(archiveSlice(news, { ...addr, page: 4 }), undefined);
+  assert.equal(archiveSlice(news, { filter: 'Travel Deals', page: 1 }), undefined);
+});
+
+test('the server sends only the visible cards and compact public fields for the rest of the page', () => {
+  const { readNewsPage } = load('src/services/newsArchivePage.ts');
+  const batch = readNewsPage({ filter: 'All News', page: 1 });
+  assert.equal(batch.cards.length, Math.min(batch.items.length, 11));
+  for (const [i, card] of batch.cards.entries()) {
+    assert.equal(!!card.description, i < 2);
+    assert.ok(!('summary' in card || 'source' in card || 'links' in card));
+  }
+  assert.ok(!JSON.stringify(batch.rows).includes('photo'));
+  assert.equal(readNewsPage({ filter: 'All News', page: 99999 }), undefined);
+});
+
+test('archive GA4 events count native tool clicks once and exclude all lookup data', () => {
+  const calls = [];
+  const { archiveTool, trackArchiveBatch } = load('src/utils/trackNews.ts', {
+    require: () => ({ sendGAEvent: (type, name, params) => calls.push([name, { ...params }]) }),
+  });
+  const tools = ['flights', 'weather', 'map', 'guides', 'resources'];
+  for (const action of tools) {
+    const bound = archiveTool(action);
+    bound.onClick({ type: 'click', button: 0, defaultPrevented: true });
+    bound.onAuxClick({ type: 'auxclick', button: 2 });
+    bound.onClick({ type: 'click', button: 0, ctrlKey: true, currentTarget: { href: '?airport=PHL' } });
+  }
+  assert.deepEqual(calls, tools.map(action => ['news_tool_click', { tool: 'news', origin: 'archive', action }]));
+  archiveTool('map').onAuxClick({ type: 'auxclick', button: 1 });
+  assert.equal(calls.length, 6);
+  trackArchiveBatch('Flights', 3, 7);
+  assert.deepEqual(calls[6], ['news_archive_show_more', {
+    tool: 'news', origin: 'archive', news_category: 'Flights', page_number: 3, stories_added: 7,
+  }]);
+});

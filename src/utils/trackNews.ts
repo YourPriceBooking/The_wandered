@@ -30,3 +30,17 @@ export function newsNavigation(origin: 'feed' | 'archive' | 'related' | 'story',
   }
   return { onClick: follow, onAuxClick: follow };
 }
+
+export function archiveTool(action: 'flights' | 'weather' | 'map' | 'guides' | 'resources') {
+  function follow(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
+    sendGAEvent('event', 'news_tool_click', { tool: 'news', origin: 'archive', action });
+  }
+  return { onClick: follow, onAuxClick: follow };
+}
+
+export function trackArchiveBatch(category: NewsFilter, page: number, added: number) {
+  sendGAEvent('event', 'news_archive_show_more', {
+    tool: 'news', origin: 'archive', news_category: category, page_number: page, stories_added: added,
+  });
+}

@@ -37,10 +37,11 @@ export function getReport(slug: string, now = new Date()) {
   return { story, actions, related, ...details[story.id] };
 }
 
-export function archiveSchema(stories: TravelStory[]) {
+export function archiveSchema(stories: TravelStory[], path = archivePath, name = 'Travel News', description = archiveDescription) {
+  const url = siteUrl + path;
   return {
-    '@context': 'https://schema.org', '@type': 'CollectionPage', '@id': archiveUrl,
-    name: 'Travel News', description: archiveDescription, url: archiveUrl, inLanguage: 'en', publisher,
+    '@context': 'https://schema.org', '@type': 'CollectionPage', '@id': url,
+    name, description, url, inLanguage: 'en', publisher,
     isPartOf: { '@id': siteUrl + '/#website' },
     mainEntity: {
       '@type': 'ItemList', numberOfItems: stories.length,

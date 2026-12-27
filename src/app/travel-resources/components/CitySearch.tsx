@@ -103,7 +103,7 @@ export default function CitySearch({ choose, field, selection }: SearchProps) {
       <div hidden={!open} className={s.results}>
         <div role="status">
           {state === 'loading' && <p>Searching cities…</p>}
-          {state === 'failed' && <p>City search is unavailable. Try again or use the map below.</p>}
+          {state === 'failed' && <p>City search is unavailable. Try again in a moment.</p>}
           {state === 'done' && !items.length && <p>No matches. Check the spelling or try a nearby city.</p>}
         </div>
         <ul ref={list} id={id + '-places'} role="listbox" aria-label="Matching cities">
