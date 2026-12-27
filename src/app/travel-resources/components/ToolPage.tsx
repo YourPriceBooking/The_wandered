@@ -22,7 +22,7 @@ const tools = {
   },
   'map-guides': {
     label: 'Travel guides', heading: 'Travel Guides by Destination',
-    description: 'Plan a city break, a road trip or a walk in a national park. Read destination guides and open each stop on the world map to find nearby airports.',
+    description: 'Search travel guides by city, country and trip type. Explore each stop on the map, compare local weather and open nearby airport flight boards.',
   },
 };
 type Tool = keyof typeof tools;
@@ -42,13 +42,14 @@ export default function ToolPage({ id, children }: { id: Tool; children: ReactNo
   const trail = breadcrumbStructuredData([
     { name: 'Home', url: siteUrl + '/' }, { name: 'Travel Resources', url: hub }, { name: label, url },
   ]);
-  const places = id === 'map-guides' || id === 'explore-world-map' ? guideCollection(url) : null;
+  const places = id === 'explore-world-map' ? guideCollection(url) : null;
   const collection = id === 'map-guides';
   const webPage = {
     '@context': 'https://schema.org', '@type': collection ? 'CollectionPage' : 'WebPage',
     '@id': url, url, name: heading, headline: heading, description, inLanguage: 'en', publisher,
     isPartOf: { '@id': hub }, breadcrumb: { '@id': url + '#breadcrumbs' },
-    ...(places && { [collection ? 'mainEntity' : 'mentions']: { '@id': places['@id'] } }),
+    ...(places && { mentions: { '@id': places['@id'] } }),
+    ...(collection && { mainEntity: { '@id': url + '#map-guides' } }),
   };
 
   return (

@@ -56,3 +56,12 @@
     &:first-child { color: var(--rust, #a33f17); }
   }
 }
+
+.catalog {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  font-weight: 600;
+  color: #943b15;
+}

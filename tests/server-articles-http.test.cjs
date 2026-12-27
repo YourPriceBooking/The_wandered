@@ -16,6 +16,7 @@ const firstPageCards = { '': 27, ukraine: 27, poland: 27, usa: 15, canada: 9, au
 before(async () => {
   temp = fs.mkdtempSync(path.join(__dirname, '../.next/article-http-'));
   logPath = path.join(temp, 'lookups.log');
+  require('./fixtures/guide-inventory.cjs')(path.join(temp, 'cache'));
   const socket = net.createServer();
   await new Promise((resolve) => socket.listen(0, '127.0.0.1', resolve));
   const port = socket.address().port;
@@ -469,7 +470,11 @@ test('each standalone resource has its own indexable page and share preview with
         if (path === '/travel-guides') {
           assert.equal(web['@type'], 'CollectionPage');
           assert.equal(web.mainEntity['@id'], url + '#map-guides');
-          assert.equal(d.querySelectorAll('#map-guides li h2').length, 6);
+          assert.equal(d.querySelectorAll('#map-guides li h2').length, 7);
+          const guideLinks = [...d.querySelectorAll('#map-guides h2 a')].map(a => a.getAttribute('href'));
+          assert.equal(new Set(guideLinks).size, 7);
+          assert.ok(!guideLinks.includes('/service-update'));
+          assert.ok(guideLinks.includes('/lisbon-weekend'));
           assert.equal(d.querySelectorAll('main iframe').length, 0);
         }
         if (path === '/global-weather') {
@@ -482,6 +487,69 @@ test('each standalone resource has its own indexable page and share preview with
     }
   }
   assert.equal(descriptions.size, 4);
+});
+
+test('the catalog filters a server-rendered archive by destination, trip type and language, even without scripts', async () => {
+  for (const [query, expected] of [
+    ['?q=montreal&type=transit&country=CA', ['48 Hours in Montréal Without a Car']],
+    ['?q=Lisbon', ['A weekend in Lisbon']],
+    ['?country=UA&lang=pl', ['23 ciekawe miejsca w Kijowie']],
+    ['?country=CA&lang=en&q=Kijowie', []],
+    ['?country=MY&type=transit&q=Kuala+Lumpur', ['Singapore to Malaysia by Train: The 2026–2027 Travel Guide']],
+    ['?lang=pl&type=outdoors', []],
+  ]) {
+    const { response, dom } = await page('/travel-guides' + query);
+    try {
+      const d = dom.window.document;
+      const catalog = d.querySelector('#map-guides');
+      assert.equal(response.status, 200);
+      assert.equal(d.querySelector('link[rel="canonical"]').href, 'https://www.thewandered.com/travel-guides');
+      assert.equal(catalog.querySelector('form').method, 'get');
+      assert.equal(catalog.querySelector('form').getAttribute('action'), '/travel-guides');
+      assert.deepEqual([...catalog.querySelectorAll('form [name]')].map(el => el.name), ['q', 'country', 'type', 'lang']);
+      const links = [...catalog.querySelectorAll('h2 a')];
+      assert.deepEqual(links.map(a => a.textContent), expected, query);
+      const list = JSON.parse(catalog.querySelector('script[type="application/ld+json"]').textContent);
+      assert.equal(list.numberOfItems, links.length);
+      assert.deepEqual(list.itemListElement.map(entry => entry.item.url), links.map(a => 'https://www.thewandered.com' + a.getAttribute('href')));
+      assert.ok(catalog.querySelector('a[href="/travel-guides"]'));
+      if (!expected.length) assert.match(catalog.textContent, /No guides match/);
+      if (query.startsWith('?country=UA')) {
+        assert.equal(links[0].hreflang, 'pl');
+        assert.ok(catalog.querySelector('a[href="/global-weather?stop=703448"]'));
+        assert.ok(catalog.querySelector('a[href="/live-flights-map"]'));
+      }
+      if (query.startsWith('?country=MY')) {
+        assert.match(catalog.querySelector('h3').textContent, /Kuala Lumpur/);
+        assert.ok(catalog.querySelector('a[href="/live-flights-map?airport=KUL"]'));
+        assert.equal(catalog.querySelector('a[href="/explore-world-map?map=singapore"]'), null);
+      }
+    } finally { dom.window.close(); }
+  }
+});
+
+test('new catalog cities pass the same location to weather, the map and airport boards', async () => {
+  const { dom } = await page('/travel-guides?q=Lisbon');
+  const card = dom.window.document.querySelector('#map-guides li');
+  const paths = ['/explore-world-map?stop=2267057', '/global-weather?stop=2267057', '/live-flights-map?airport=LIS'];
+  for (const href of paths) assert.ok(card.querySelector('a[href="' + href + '"]'), href);
+  dom.window.close();
+  for (const path of paths) {
+    const { dom, response } = await page(path);
+    try {
+      const d = dom.window.document;
+      assert.equal(response.status, 200);
+      if (path.includes('world-map')) {
+        assert.equal(d.querySelector('input[aria-label="From city"]').value, 'Lisbon');
+        assert.ok(d.querySelector('a[href="' + paths[1] + '"]'));
+        assert.ok(d.querySelector('a[href="' + paths[2] + '"]'));
+      } else if (path.includes('weather')) assert.match(d.querySelector('main iframe').title, /Lisbon/);
+      else assert.match(d.querySelector('main iframe').title, /near LIS/);
+    } finally { dom.window.close(); }
+  }
+  const { dom: mixed } = await page('/explore-world-map?stop=2267057&map=montreal');
+  assert.equal(mixed.window.document.querySelector('input[aria-label="From city"]').value, 'Montréal');
+  mixed.window.close();
 });
 
 test('guide cards lead to a map with a working city forecast and relevant airport links', async () => {

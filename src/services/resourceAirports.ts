@@ -15,3 +15,9 @@ export function airportFromQuery(value?: string | string[]) {
 export function airportsNear(place: Place) {
   return nearbyAirports(place, airports).map(item => item.airport);
 }
+
+// Keep the same 100 km radius and airport priority as the interactive map.
+export function guideAirports(place: Place) {
+  return nearbyAirports(place, airports).map(({ airport: { code, name, country }, km }) =>
+    ({ code, name, country, km: Math.round(km) }));
+}
