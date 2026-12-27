@@ -24,24 +24,25 @@ The eight December 26, 2026 reports retain their first publication date and orig
 
 For a dated status report linked as an action, `sourceUpdated` records the version cited in the text. For example, Death Valley links to a December 9 release and a December 17 road report. The page displays each date separately. Only visible official links are included in article citations. Retired booking actions also leave the structured data.
 
-## Travel News desk
+## Blog API and the news desk
 
-The desk adds reports to the original eight. A published report appears in the archive, its own page, the XML sitemap and the active Travel Resources feed. The homepage for the editor is **Blog → Travel News** in Adminka. The source list and the original eight reports keep working without any desk settings. The HTML archive, topic filters and incremental pages all read the published edition. Drafts and withdrawn reports stay private. The shared Plan your trip block remains at the end of each archive page.
+The Express Blog API owns collection, verification, drafting, review, publication, withdrawal and history. Admins use **Blog → Travel News** in Adminka through its authenticated gateway. The Next.js site has no editor endpoint, writer, private desk file or background collector. Keep all model and gateway secrets on the appropriate backend.
 
-### Server setup
+The server reads `GET https://www.thewandered.com/blog/api/travel-news/public` once per page request. If needed, set the server-only `TRAVEL_NEWS_PUBLIC_URL` to a trusted absolute URL ending in `/blog/api/travel-news/public`, for example `http://127.0.0.1:4500/blog/api/travel-news/public` on the same host. Use TLS for remote connections. The URL must have no credentials, query or fragment. The request sends no editor credentials, refuses redirects and times out after four seconds. New requests fetch fresh data so a withdrawal takes effect without rebuilding.
 
-Deploy this project before updating Adminka. Both the Next server and the existing PM2 collector must use the same private, persistent directory and service account. The deployment already links `.cache/travel-news` to the shared folder. Keep this directory outside the web root, back it up and restrict permissions. This implementation targets one host with local filesystem semantics.
+The version 1 response contains a `published` array of public `{story, details}` pairs and a `snapshot` of official notices, initially `null`. A healthy empty edition returns `{"version":1,"published":[],"snapshot":null}`. The HTML archive, incremental API, report, Travel Resources and sitemap all use the same reader. Each report requires a known publisher, matching source URL and stable slug, valid dates, plain text sections and disclosure flags. Site artwork and tool links for new reports come from local defaults. Original stories win on overlapping identifiers, titles and sources.
 
-Set the following in the server's shared `.env.production`. Never put values into git, chat, browser build variables, URLs, or logs. Restart the Next server and `the-wandered-travel-news` after changes.
+When the API is unavailable, the eight original pages remain available. The first archive page, sitemap and Travel Resources use the local edition. Unresolved API article URLs and missing continuation pages receive temporary server errors instead of permanent 404s. Once a healthy edition confirms a withdrawal, that URL returns 404 again.
 
-| Variable | Value |
-| --- | --- |
-| TRAVEL_NEWS_ADMIN_KEY | Generate a unique random editor secret, e.g. with `openssl rand -hex 32`. Only the selected editor needs access via a password manager. |
-| TRAVEL_NEWS_OPENAI_KEY | Dedicated OpenAI project key with a configured budget. This is a separate secret. |
-| TRAVEL_NEWS_MODEL | An enabled Responses API model supporting strict Structured Outputs. No model is selected by default. |
-| TRAVEL_NEWS_ADMIN_ORIGIN | Optional exact HTTPS origin. Defaults to `https://ypbooking.chost.com.ua`, with no path or trailing slash. |
+### Cutover
 
-`GET` and `POST /api/travel-news-desk` require the editor secret. Adminka's Blog permission controls navigation. The separate secret authorizes server changes and is shared across editors, so the activity log records actions, not per-user identity. The browser holds the key only in the open editor. Use **Lock desk** when finished. The editor never needs the OpenAI key. CORS and no-store responses apply to this endpoint. Leave the editor key unset to disable both access and generation. Changing the key requires restarting both processes.
+1. Deploy the Express API and Adminka gateway first. Keep the new worker stopped and the mode set to Manual. Test the public response from the web server and verify access controls on the private gateway.
+2. Freeze desk edits and put the old desk in Manual mode. Let active jobs finish, stop the old collector and back up the shared `travel-news` directory outside the web root. Import existing desk items and verified notices using the backend migration if present. Compare published IDs and counts. Preserve the original folder for rollback.
+3. Deploy this site and the Adminka update. The site deployment removes the old PM2 process `the-wandered-travel-news` and persists the change. Confirm it stays absent from the site ecosystem and saved process list. Remove old editor and model settings from the site's shared environment. Keep the backup private.
+4. Start only the Express worker `blog-travel-news-worker`. Check the official feed and all eight original URLs. Use a staging draft to test its absence from public HTML and sitemap, then publish it, check the source, AI disclosure, canonical, archive and sitemap, and withdraw it. Check that the original notice returns while still current. Review Draft mode before opting into automatic publication.
+5. To roll back, pause editing, switch to Manual, stop the Express worker, preserve MongoDB changes and reconcile any newer articles before restoring the old reader and worker. Never run both collectors or point the site at the private desk.
+
+Run `npm run test:server-articles`, `npm run build` and `npm run test:server-articles:http` for offline tests with a simulated Blog API.
 
 ### Operation
 
@@ -51,44 +52,28 @@ Set the following in the server's shared `.env.production`. Never put values int
 - A run starts after an official refresh, selecting up to two new, freshly checked announcements dated today or in the preceding two days in New York. At most five attempts per New York day, including failures. Each uses at most two paid calls. There is no minimum story quota. State Department advisories, alerts and high-risk headlines remain available for human assessment. Cached notices from failed feeds are ineligible.
 - The writer fetches the official page again, checks heading and date, extracts bounded article text and requests an original English draft. A second request checks support for the claims. The server checks structured fields, text overlap, evidence excerpts and numbers. Ambiguity, changed sources, invalid responses and errors hold the result. A second article inside the source body stops generation. If the reviewer is unavailable after a draft passes the local checks, the text stays private for a human editor. Both passes may make mistakes. No photos from the source are copied. Social metadata uses the existing Travel Resources graphic. This version does not post to X.
 - When a draft is held, review the reason and correct it manually. Discarding an unpublished draft suppresses another automatic attempt on the same announcement. A corrected headline or date can qualify again. To correct a published story, withdraw it, save the edit, check the cited page and explicitly confirm restoration. The original date and URL stay fixed. A reissued old report stays in the archive after the feed cutoff.
-- The original eight are managed in the repository. The desk stores its own items, the last 100 events, mode, revision and daily counter in `desk.json`. A short exclusive lock protects writes. A conflict returns 409. Preserve unsaved text before refreshing. Never edit the file live. If a crash left `desk.lock` behind, stop both writers, verify no other writer is running, back up the directory, remove only the stale empty lock directory, then restart. Interrupted jobs stay drafts. Never delete `desk.json` to clear a lock.
-
-### Rollout checks
-
-1. Check that unauthenticated API calls see no content. Confirm the admin origin can open the desk. Verify existing URLs and sitemap still resolve.
-2. In Draft mode check a fresh candidate and verify its URL returns 404 before publication. With real keys, `npm run news:refresh` also runs the selected writing mode and may spend API credits.
-3. After switching to Auto Publish, confirm that earlier drafts remain private. Check the first eligible story, including its disclosure, source, canonical, Article markup and archive entry. An empty run is valid. If a job stalls, check the activity log, PM2 logs and model configuration. Revert to Manual for investigation.
-4. Monitor public reports against their linked sources. Withdraw incorrect stories from Published. Drafts and withdrawn stories must stay out of HTML and new sitemap responses. External caches can retain older responses for their configured lifetime.
+- The original eight are managed in this repository. New reports and history live in MongoDB. A conflicting edit returns 409. Preserve unsaved text before refreshing.
+- Monitor public reports against their linked sources. Withdraw incorrect stories from Published. Drafts and withdrawn stories must stay out of new HTML and sitemap responses. External caches can retain older responses for their configured lifetime.
 
 ## Automatic official updates
 
-The worker collects dated headlines from the publishers in `src/defaultData/newsPublishers.json`. They include the U.S. State Department, the National Park Service, the U.S. Department of the Interior, the FAA, Hawaiʻi DLNR, the PIT, MIA and TPA airports, Capitol Corridor and NNEPRA. This is a selected set of public sources for U.S. travelers. Google News, paid services, generated summaries and third-party images are outside this pipeline.
+The Express worker collects dated headlines. Keep the site’s publisher allowlist in `src/defaultData/newsPublishers.json` synchronized with the backend. They include the U.S. State Department, the National Park Service, the U.S. Department of the Interior, the FAA, Hawaiʻi DLNR, the PIT, MIA and TPA airports, Capitol Corridor and NNEPRA. This is a selected set of public sources for U.S. travelers. Google News, paid services, generated summaries and third-party images are outside this pipeline.
 
 - Read the official RSS, park release index or Interior press listing. Retain the headline, publisher ID, date, category, checked URL and verification time. Each link and redirect must stay on that source’s HTTPS origin. Limit requests to 2 MiB, three redirects and a 22-second timeout. Source requests are spaced apart.
 - Check the five newest eligible items per publisher against the original announcement. Require a matching heading and date or timestamp. For travel advisories, match the destination, level and issue date. An updated advisory does not necessarily indicate a change in risk. The list is a record of recent announcements. Readers should open the linked source for current conditions and booking terms.
 - Reject future, malformed and unrelated records. Show transient events such as ground stops for up to two calendar days, select sales and events for seven and other announcements for fourteen. The window uses New York dates. A headline cannot guarantee a reported condition is still in effect.
-- Deduplicate normalized titles, URLs and long syndication slugs. Published briefs take priority when a source link or heading matches. The notice list itself never creates local pages. The optional news desk below runs separately after a successful scan.
+- Deduplicate normalized titles, URLs and long syndication slugs. Published briefs take priority when a source link or heading matches. The notice list itself never creates local pages. The news desk runs on the backend after a successful scan.
 - Render as plain text with a direct link to the original. An edition with no active official notices falls back to the editorial feed. If the hand-written edition expires, official notices keep working on their own.
-
-### Running the worker
-
-Run `npm run news:refresh` for a single pass. Run `node scripts/refresh-travel-news.cjs --watch` for continuous refreshes. This requires no API credentials. Use `npm run test:server-articles` for offline source, selection and failure tests. Test HTTP routes with a production build and `npm run test:server-articles:http`.
-
-The deployment links `.cache/travel-news` to the shared news directory and starts one `the-wandered-travel-news` PM2 process from `travel-news.config.js`. A refresh runs on startup and six hours after each completed pass. A source failure shortens the next interval to one hour. The public page only reads the local snapshot. The first installation can show the editorial edition while the first pass runs.
-
-The worker atomically replaces `verified.json`. A missing feed can reuse notices for less than 24 hours from their last verification. A healthy feed can withdraw notices. An article that fails confirmation is excluded. A total outage leaves the previous file intact, and server-side expiry still applies. Set `TRAVEL_NEWS_DIRECTORY` for both processes when using another data directory.
-
-Inspect `pm2 logs the-wandered-travel-news` and the source counters in the snapshot after deployment. Verify the links, dates and page citations against the report. To stop automatic updates, stop the separate PM2 process. Its snapshot ages out within a day. Remove the shared snapshot if the entire official list must be hidden immediately. The next deployment will start the process again unless the deploy step is removed.
 
 ### Verify refreshes after deployment
 
 Inspect `#travel-news-trends` in server HTML. Compare the UTC `data-news-scan` on two requests across a refresh and `data-checked-at` on each official list item. The scan records the start of the most recently saved pass. A cached item can have an older check time. A total outage may leave the scan unchanged. These times are separate from publication dates.
 
-`data-news-issues` lists publisher codes for an unavailable feed (`state-unavailable`), unconfirmed stories (`state-unconfirmed`) or unusable records (`state-invalid`). An empty value means no issues were recorded in that pass. The attribute is absent without valid scan metadata. For details, compare the publisher counters in the server snapshot with the worker log.
+`data-news-issues` lists publisher codes for an unavailable feed (`state-unavailable`), unconfirmed stories (`state-unconfirmed`) or unusable records (`state-invalid`). An empty value means no issues were recorded in that pass. The attribute is absent without valid scan metadata. For details, compare the public snapshot status with the Express worker log.
 
 ## Update the eight original reports
 
-1. Edit `src/defaultData/travelNews.ts` and the shared headline and source inventory in `src/defaultData/travelNewsSources.json`. Keep the lowercase dashed ID stable once published. Set `published` to the first date on The Wandered in New York time. Use an original 50–80 word brief. Include actionable dates and relevant restrictions. Link the original publisher directly. Mark an explicitly updated page with `source.updated`. The date next to the source belongs to that source.
+1. Edit `src/defaultData/travelNews.ts` and the shared headline and source inventory in `src/defaultData/travelNewsSources.json`. Keep the backend copy of the original source inventory in sync when titles or links change. Keep the lowercase dashed ID stable once published. Set `published` to the first date on The Wandered in New York time. Use an original 50–80 word brief. Include actionable dates and relevant restrictions. Link the original publisher directly. Mark an explicitly updated page with `source.updated`. The date next to the source belongs to that source.
 2. Set `through` to the last day the item should appear in the current feed, inclusive in New York time. Use a conservative cutoff if an event ends during the day. Check terms and dates again before publication. The server checks the range on each request and uses the same selection for HTML and JSON-LD. An already open tab keeps its edition until reload.
 3. Link a related guide, a preset for a travel tool or an official action such as a sale or road report. Tools open in a separate tab so a reader can keep an existing search. Avoid tracking parameters. Check both the page content and the final destination.
 4. Add the matching ID to `src/defaultData/travelNewsTransport.ts` or `src/defaultData/travelNewsPlaces.ts`. Supply a unique description, original reporting in sections that expand on the brief, and any additional primary references. The brief is the opening paragraph.

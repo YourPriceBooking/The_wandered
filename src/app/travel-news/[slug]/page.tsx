@@ -16,7 +16,12 @@ type Props = { params: { slug: string } };
 
 const readReport = cache(async (slug: string) => {
   const inventory = await readEdition();
-  return getReport(slug, inventory.now, inventory);
+  const report = getReport(slug, inventory.now, inventory);
+  // A temporary upstream outage cannot establish that a published URL was withdrawn.
+  if (!report && !inventory.complete && /^[a-z0-9-]{1,64}-[a-f0-9]{10}$/.test(slug)) {
+    throw new Error('Travel News is temporarily unavailable.');
+  }
+  return report;
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

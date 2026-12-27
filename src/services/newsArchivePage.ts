@@ -12,9 +12,10 @@ function row(story: Published): NewsRow {
 // Both the HTML and the incremental reader use the same public edition.
 // Article bodies, sources and hidden entries stay on the server.
 export async function readNewsPage(address: NewsAddress, after?: string) {
-  const { stories: reports, details, now } = await readEdition();
+  const { stories: reports, details, now, complete } = await readEdition();
   const stories = newsArchive(reports, now);
   const batch = archiveSlice(stories, address, after);
+  if (!batch && complete === false) throw new Error('Travel News is temporarily unavailable.');
   if (!batch) return;
   const { items, start, remaining } = batch;
   const cards = address.page === 1 ? items.slice(0, PHOTO_CARDS).map((story, i) => ({

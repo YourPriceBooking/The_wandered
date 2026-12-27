@@ -12,7 +12,9 @@ export async function GET(request: Request) {
     ['category', 'page', 'after'].some(key => params.getAll(key).length > 1)) {
     return new Response(null, { status: 400, headers });
   }
-  const batch = await readNewsPage(address, after);
+  let batch;
+  try { batch = await readNewsPage(address, after); }
+  catch { return new Response(null, { status: 503, headers }); }
   // If the reader's last story was withdrawn, offer a real HTML page instead.
   if (!batch) return new Response(null, { status: 409, headers });
   return Response.json({ rows: batch.rows, remaining: batch.remaining }, { headers });
