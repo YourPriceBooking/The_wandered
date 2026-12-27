@@ -267,16 +267,20 @@ test('category selection precedes slicing and cursors survive inserts without sk
   assert.equal(archiveSlice(news, { filter: 'Travel Deals', page: 1 }), undefined);
 });
 
-test('the server sends only the visible cards and compact public fields for the rest of the page', () => {
-  const { readNewsPage } = load('src/services/newsArchivePage.ts');
-  const batch = readNewsPage({ filter: 'All News', page: 1 });
+test('the server sends only the visible cards and compact public fields for the rest of the page', async () => {
+  const { readNewsPage } = load('src/services/newsArchivePage.ts', { require(id) {
+    if (id === '@/services/newsEdition') return { readEdition: async () => ({ stories: travelNews, details: load('src/utils/newsArchive.ts').details, now: new Date() }) };
+    if (id.startsWith('@/')) return load('src/' + id.slice(2) + '.ts');
+    throw new Error(id);
+  } });
+  const batch = await readNewsPage({ filter: 'All News', page: 1 });
   assert.equal(batch.cards.length, Math.min(batch.items.length, 11));
   for (const [i, card] of batch.cards.entries()) {
     assert.equal(!!card.description, i < 2);
     assert.ok(!('summary' in card || 'source' in card || 'links' in card));
   }
   assert.ok(!JSON.stringify(batch.rows).includes('photo'));
-  assert.equal(readNewsPage({ filter: 'All News', page: 99999 }), undefined);
+  assert.equal(await readNewsPage({ filter: 'All News', page: 99999 }), undefined);
 });
 
 test('archive GA4 events count native tool clicks once and exclude all lookup data', () => {

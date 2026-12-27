@@ -8,6 +8,7 @@ import { readSnapshot, writeSnapshot, type Snapshot } from '@/services/seo/persi
 import { nycTransportNewUrl, nycTransportOldUrl } from '@/utils/nycTransportArticle';
 import { archivePath, newsArchive, newsHref } from '@/utils/travelNews';
 import { travelNews } from '@/defaultData/travelNews';
+import { readEdition } from '@/services/newsEdition';
 import seed from '@/defaultData/sitemapSnapshot.json';
 
 const TTL = 60 * 60 * 1000;
@@ -26,11 +27,11 @@ function validInventory(value: unknown): value is ArticleInventory {
     return canonicalArticleUrl(entry.url, country) === entry.url && (!entry.lastModified || Number.isFinite(Date.parse(String(entry.lastModified))));
   });
 }
-export function staticSitemapEntries(): MetadataRoute.Sitemap {
+export function staticSitemapEntries(stories = travelNews, now = new Date()): MetadataRoute.Sitemap {
   return [
     ...Object.values(listingCopy).map((copy) => ({ url: `${siteUrl}${copy.path}` })),
     ...['/private-policy', journalPath, newEpisodesPath, '/travel-resources', archivePath].map((path) => ({ url: `${siteUrl}${path}` })),
-    ...newsArchive(travelNews).map(story => ({ url: siteUrl + newsHref(story.id) })),
+    ...newsArchive(stories, now).map(story => ({ url: siteUrl + newsHref(story.id) })),
     ...Object.values(authorsPaths).map((path) => ({ url: `${siteUrl}${path}`, alternates: { languages: authorsAlternates } })),
     ...Object.values(resourcePaths).filter(path => path !== archivePath).map(path => ({ url: siteUrl + path })),
   ];
@@ -66,5 +67,6 @@ export default async function getSitemapEntries(): Promise<MetadataRoute.Sitemap
     const url = entry.url === nycTransportOldUrl ? nycTransportNewUrl : entry.url;
     return [url, { ...entry, url }] as const;
   }));
-  return [...staticSitemapEntries(), ...Array.from(entries.values())];
+  const { stories, now } = await readEdition();
+  return [...staticSitemapEntries(stories, now), ...Array.from(entries.values())];
 }
