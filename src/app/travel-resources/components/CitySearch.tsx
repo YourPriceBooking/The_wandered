@@ -9,9 +9,10 @@ type SearchProps = {
   choose: (city: Place) => void;
   field?: 'from' | 'to';
   selection?: string;
+  focusOnMount?: boolean;
 };
 
-export default function CitySearch({ choose, field, selection }: SearchProps) {
+export default function CitySearch({ choose, field, selection, focusOnMount }: SearchProps) {
   const id = field ? 'map-' + field : 'weather';
   const label = field ? field === 'from' ? 'From city' : 'To city' : 'Search for a city';
   const [editing, setEditing] = useState(false);
@@ -22,6 +23,10 @@ export default function CitySearch({ choose, field, selection }: SearchProps) {
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    if (focusOnMount) input.current?.focus();
+  }, [focusOnMount]);
 
   function search(value: string) {
     setQuery(value);
