@@ -25,6 +25,7 @@ export const newsHref = (id: string) => archivePath + '/' + id;
 export type TravelStory = {
   format: 'news' | 'guide';
   aiDrafted: boolean;
+  autoPublished?: boolean;
   published: string;
   id: string;
   category: typeof newsCategories[number];
@@ -40,6 +41,9 @@ export type TravelStory = {
 export function storyLabel(story: TravelStory) {
   return story.format === 'guide' ? story.category + ' · Guide' : story.category;
 }
+
+// A generic sharing card is not a photograph of the subject.
+export const hasNewsPhoto = (photo: TravelStory['photo']) => photo.src.startsWith('/travel-news/');
 
 // Compute once on the server. A reader's time zone cannot change the selection at hydration.
 const easternDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' });
@@ -69,7 +73,7 @@ export function newsSection(stories: TravelStory[], pageUrl: string, notices: Of
     hasPart: stories.map(({ id, title, summary, category, photo, source }) => ({
       '@type': 'CreativeWork', '@id': pageUrl + '#news-' + id,
       url: new URL(newsHref(id), pageUrl).href, name: title, text: summary, genre: category, inLanguage: 'en',
-      image: new URL(photo.src, pageUrl).href,
+      ...(hasNewsPhoto(photo) && { image: new URL(photo.src, pageUrl).href }),
       citation: {
         '@type': 'CreativeWork', url: source.href, publisher: { '@type': 'Organization', name: source.name },
         [source.updated ? 'dateModified' : 'datePublished']: source.date,

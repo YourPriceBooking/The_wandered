@@ -11,6 +11,7 @@ const { newsArchive } = loadTs('src/utils/travelNews.ts');
 const publishedNews = newsArchive(travelNews);
 const newsHome = 'https://www.thewandered.com/travel-news';
 let server, base, logPath, temp;
+const editorKey = require('node:crypto').randomBytes(24).toString('hex');
 const firstPageCards = { '': 27, ukraine: 27, poland: 27, usa: 15, canada: 9, australia: 0, singapore: 27, 'uncharted-planet': 27 };
 
 before(async () => {
@@ -24,7 +25,7 @@ before(async () => {
   base = `http://127.0.0.1:${port}`;
   const log = fs.openSync(path.join(temp, 'server.log'), 'w');
   server = spawn(process.execPath, ['--require', path.join(__dirname, 'fixtures/seo-api.cjs'), 'node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    cwd: path.join(__dirname, '..'), env: { ...process.env, ARTICLE_FIXTURE_LOG: logPath, SEO_FIXTURE_AUTHOR_DIRECTORY: '1', SEO_CACHE_DIRECTORY: path.join(temp, 'cache'), TRAVEL_NEWS_DIRECTORY: path.join(temp, 'news') }, stdio: ['ignore', log, log],
+    cwd: path.join(__dirname, '..'), env: { ...process.env, ARTICLE_FIXTURE_LOG: logPath, SEO_FIXTURE_AUTHOR_DIRECTORY: '1', SEO_CACHE_DIRECTORY: path.join(temp, 'cache'), TRAVEL_NEWS_DIRECTORY: path.join(temp, 'news'), TRAVEL_NEWS_ADMIN_KEY: editorKey, TRAVEL_NEWS_ADMIN_ORIGIN: 'https://admin.example', TRAVEL_NEWS_OPENAI_KEY: '', TRAVEL_NEWS_MODEL: '' }, stdio: ['ignore', log, log],
   });
   fs.closeSync(log);
   for (let attempt = 0; attempt < 80; attempt++) {
@@ -1699,4 +1700,76 @@ test('Montréal retains separate arrival, map and forecast links in the article 
     assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?map=montreal#explore-world-map"]').length, 1);
     assert.equal(d.querySelectorAll('.ql-editor a[href="/travel-resources?stop=mount-royal#global-weather"]').length, 1);
   } finally { dom.window.close(); }
+});
+
+test('desk authentication, CORS and the complete draft → news → withdrawal cycle on the running site', async () => {
+  const dir = path.join(temp, 'news');
+  fs.mkdirSync(dir, { recursive: true });
+  const now = new Date();
+  const copy = require('./fixtures/news-copy.cjs');
+  const notice = {
+    publisher: 'pit', category: 'Flights', title: 'New nonstop service to Sample Bay starts in May',
+    url: 'https://blueskypit.com/fixture-season/', checkedAt: now.toISOString(),
+    date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(now),
+  };
+  fs.writeFileSync(path.join(dir, 'verified.json'), JSON.stringify({
+    version: 1, generatedAt: notice.checkedAt, sources: [{ id: 'pit' }], items: [notice],
+  }));
+  const api = base + '/api/travel-news-desk';
+  const headers = { Origin: 'https://admin.example', Authorization: 'Bearer ' + editorKey, 'Content-Type': 'application/json' };
+  const preflight = await fetch(api, { method: 'OPTIONS', headers: { Origin: headers.Origin } });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), headers.Origin);
+  assert.equal((await fetch(api, { headers: { ...headers, Origin: 'https://admin.example.test' } })).status, 403);
+  assert.equal((await fetch(api)).status, 401);
+  assert.equal((await fetch(api, { method: 'POST', headers: { ...headers, Authorization: 'Bearer wrong' }, body: '{}' })).status, 401);
+  const response = await fetch(api, { headers });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), headers.Origin);
+  assert.match(response.headers.get('Cache-Control'), /no-store/);
+  assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
+  const desk = await response.json();
+  const id = desk.notices[0].id;
+  const slug = '/travel-news/' + id;
+  let revision = desk.revision;
+  const post = async (action, body = {}, status = 200) => {
+    const res = await fetch(api, { method: 'POST', headers, body: JSON.stringify({ action, revision, id, ...body }) });
+    const value = await res.json();
+    assert.equal(res.status, status, value.error);
+    if (status === 200) revision = value.revision;
+    return value;
+  };
+  const checkVisibility = async visible => {
+    const article = await fetch(base + slug);
+    assert.equal(article.status, visible ? 200 : 404);
+    const html = await article.text();
+    assert.equal(html.includes(copy.title), visible);
+    assert.equal(html.includes(copy.description), visible);
+    assert.equal(html.includes(copy.sections[1].paragraphs[0]), visible);
+    if (visible) {
+      assert.ok(html.includes('"@type":"NewsArticle"'));
+      assert.ok(html.includes('rel="canonical" href="' + newsHome + '/' + id + '"'));
+      assert.ok(html.includes(notice.url));
+      assert.ok(!html.includes('Drafted with AI'));
+      assert.match(html, /href="\/live-flights-map"[^>]*>Check airports and flights/);
+    }
+    for (const route of ['/travel-news', '/travel-news?category=flights', '/travel-resources', '/sitemap.xml']) {
+      const body = await (await fetch(base + route)).text();
+      assert.equal(body.includes(slug), visible, route);
+      assert.ok(!body.includes(editorKey));
+      assert.ok(!body.includes('Edited manually.'));
+      if (route !== '/sitemap.xml') assert.equal(body.includes(copy.title), visible, route);
+      if (route === '/travel-resources') assert.equal(body.includes(notice.title), !visible);
+    }
+  };
+  assert.equal(desk.mode, 'manual');
+  await post('mode', { mode: 'auto' }, 400);
+  await post('create');
+  await post('save', { copy });
+  await post('publish', { revision: 0 }, 409);
+  await checkVisibility(false);
+  await post('publish');
+  await checkVisibility(true);
+  await post('withdraw');
+  await checkVisibility(false);
 });

@@ -35,7 +35,7 @@ export async function generateMetadata({ searchParams }: Props) {
   const { items: [first], filter, name, description, path } = await readArchive(searchParams.category, searchParams.page);
   return pageMetadata({
     title: path === archivePath ? archiveTitle : name + ' | The Wandered', description, path,
-    image: first?.photo.src.startsWith('/travel-news/') ? heroImage(first) : socialImage('travel-resources', 'Travel resources'),
+    image: first ? heroImage(first) : socialImage('travel-resources', 'Travel resources'),
     index: filter === 'All News',
   });
 }

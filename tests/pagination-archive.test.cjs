@@ -119,6 +119,7 @@ function sitemapService(collect, fallback) {
     if (id === '@/utils/seoMetadata') return seo;
     if (id === '@/utils/travelNews') return load('src/utils/travelNews.ts');
     if (id === '@/defaultData/travelNews') return load('src/defaultData/travelNews.ts');
+    if (id === '@/services/newsEdition') return { readEdition: async () => ({ stories: load('src/defaultData/travelNews.ts').travelNews }) };
     if (id === '@/utils/journalSeo') return load('src/utils/journalSeo.ts');
     if (id === '@/utils/nycTransportArticle') return load('src/utils/nycTransportArticle.ts');
     if (id === '@/services/seo/articleArchive') return { collectArticleInventory: collect, canonicalArticleUrl: real.canonicalArticleUrl, articleCountries: countries };

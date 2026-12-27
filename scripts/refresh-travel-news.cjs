@@ -35,6 +35,14 @@ async function main() {
         source.failures, 'unconfirmed', source.error || '');
       if (source.error) retry = true;
     }
+    // An editorial failure must not invalidate a successfully refreshed official feed.
+    try {
+      const { runDesk } = require('../src/services/newsDesk.js');
+      await runDesk((...args) => require('./lib/draft-travel-news.cjs').writeDraft(...args), directory);
+    } catch {
+      console.error('Travel News desk failed. Check the private store and writer configuration.');
+      retry = true;
+    }
   } catch (error) {
     console.error('Travel News refresh failed', error.message);
     if (!watch) process.exitCode = 1;
@@ -44,5 +52,8 @@ async function main() {
   if (watch) setTimeout(main, (retry ? 1 : 6) * 3600000);
 }
 
-if (require.main === module) main();
+if (require.main === module) {
+  require('dotenv').config({ path: '.env.production' });
+  main();
+}
 module.exports = { refresh };

@@ -1,9 +1,11 @@
 import Image from 'next/image';
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import StructuredData from '@/components/StructuredData/StructuredData';
 import { siteUrl } from '@/utils/articleUrl';
-import { newsHref, newsPolicyPath, storyLabel } from '@/utils/travelNews';
+import { readEdition } from '@/services/newsEdition';
+import { hasNewsPhoto, newsHref, newsPolicyPath, storyLabel } from '@/utils/travelNews';
 import { editorialUrl, getReport, heroImage, newsDate, reportSchema, updatesPath } from '@/utils/newsArchive';
 import { pageMetadata } from '@/utils/seoMetadata';
 import { ArchiveLink, ReportLink, ResourceLink } from '../NewsLinks';
@@ -12,8 +14,13 @@ import s from '../News.module.scss';
 
 type Props = { params: { slug: string } };
 
-export function generateMetadata({ params }: Props): Metadata {
-  const report = getReport(params.slug);
+const readReport = cache(async (slug: string) => {
+  const inventory = await readEdition();
+  return getReport(slug, inventory.now, inventory);
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const report = await readReport(params.slug);
   if (!report) notFound();
   const { story, description } = report;
   const author = siteUrl + editorialUrl;
@@ -29,8 +36,8 @@ export function generateMetadata({ params }: Props): Metadata {
   };
 }
 
-export default function TravelReport({ params }: Props) {
-  const report = getReport(params.slug);
+export default async function TravelReport({ params }: Props) {
+  const report = await readReport(params.slug);
   if (!report) notFound();
   const { story, actions, sections, references, related } = report;
   const { id, title, category, country, published, photo, source, archived } = story;
@@ -47,7 +54,9 @@ export default function TravelReport({ params }: Props) {
           <p className={s.date}>
             <span>By <a href={editorialUrl}>The Wandered</a></span>
             <span>Published <time dateTime={published}>{newsDate(published)}</time></span>
-            {story.aiDrafted && <a href={newsPolicyPath}>Drafted with AI</a>}
+            {story.aiDrafted && (
+              <a href={newsPolicyPath}>{story.autoPublished ? 'Drafted with AI · Published automatically' : 'Drafted with AI'}</a>
+            )}
           </p>
         </header>
         {archived && (
@@ -58,10 +67,12 @@ export default function TravelReport({ params }: Props) {
         )}
         <div className={s.columns}>
           <div className={s.copy}>
-            <figure>
-              <Image unoptimized priority src={new URL(hero.url).pathname} width={hero.width} height={hero.height} alt={hero.alt} />
-              <figcaption>Photo by <a href={photo.href} target="_blank" rel="noopener noreferrer">{photo.credit}</a></figcaption>
-            </figure>
+            {hasNewsPhoto(photo) && (
+              <figure>
+                <Image unoptimized priority src={new URL(hero.url).pathname} width={hero.width} height={hero.height} alt={hero.alt} />
+                <figcaption>Photo by <a href={photo.href} target="_blank" rel="noopener noreferrer">{photo.credit}</a></figcaption>
+              </figure>
+            )}
             <p className={s.lead}>{story.summary}</p>
             {sections.map(section => (
               <section key={section.heading}>
@@ -101,7 +112,9 @@ export default function TravelReport({ params }: Props) {
           {related.map(item => (
             <li key={item.id}>
               <ReportLink story={{ id: item.id, category: item.category }} origin="related">
-                <Image unoptimized loading="lazy" src={item.photo.src} alt={item.photo.alt} width={640} height={320} />
+                {hasNewsPhoto(item.photo) && (
+                  <Image unoptimized loading="lazy" src={item.photo.src} alt={item.photo.alt} width={640} height={320} />
+                )}
                 <div className={s.kicker}><strong>{storyLabel(item)}</strong><span>{item.archived ? 'Archive' : item.country}</span></div>
                 <h3>{item.title}</h3>
               </ReportLink>

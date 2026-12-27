@@ -1,11 +1,11 @@
 import { travelNews } from '@/defaultData/travelNews';
 import { placeDetails } from '@/defaultData/travelNewsPlaces';
 import { transportDetails } from '@/defaultData/travelNewsTransport';
-import { archivePath, newsArchive, newsHref, type TravelStory } from '@/utils/travelNews';
+import { archivePath, hasNewsPhoto, newsArchive, newsHref, type TravelStory } from '@/utils/travelNews';
 import { siteUrl } from '@/utils/articleUrl';
 import { publisher } from '@/utils/structuredData';
 
-type Details = {
+export type Details = {
   description: string;
   sections: { heading: string; paragraphs: string[] }[];
   references?: { label: string; href: string }[];
@@ -21,12 +21,15 @@ export const updatesPath = '/travel-resources#travel-news-trends';
 export const newsDate = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
 export function heroImage({ photo }: TravelStory) {
+  if (!hasNewsPhoto(photo)) {
+    return { url: siteUrl + photo.src, alt: photo.alt, width: 1200, height: 630, type: 'image/png' };
+  }
   const path = photo.src.replace('/travel-news/', '/travel-news/large/').replace(/\.webp$/, '.jpg');
   return { url: siteUrl + path, alt: photo.alt, width: 1200, height: 630, type: 'image/jpeg' };
 }
 
-export function getReport(slug: string, now = new Date()) {
-  const edition = newsArchive(travelNews, now);
+export function getReport(slug: string, now = new Date(), inventory = { stories: travelNews, details }) {
+  const edition = newsArchive(inventory.stories, now);
   const story = edition.find(entry => entry.id === slug);
   if (!story) return;
   const score = (item: (typeof edition)[number]) => Number(!item.archived) * 4 +
@@ -34,7 +37,7 @@ export function getReport(slug: string, now = new Date()) {
   const related = edition.filter(item => item.id !== slug).sort((a, b) => score(b) - score(a)).slice(0, 3);
   // Retire booking actions and their structured citations together.
   const actions = story.links.filter(link => !story.archived || story.category !== 'Travel Deals' || link.kind !== 'source');
-  return { story, actions, related, ...details[story.id] };
+  return { story, actions, related, ...inventory.details[story.id] };
 }
 
 export function archiveSchema(stories: TravelStory[], path = archivePath, name = 'Travel News', description = archiveDescription) {
@@ -57,7 +60,7 @@ export function reportSchema({ story, actions, description, references = [] }: N
   const source = story.source;
   return {
     '@context': 'https://schema.org', '@type': story.format === 'guide' ? 'Article' : 'NewsArticle', '@id': url + '#article',
-    url, headline: story.title, description, image: [heroImage(story).url],
+    url, headline: story.title, description, ...(hasNewsPhoto(story.photo) && { image: [heroImage(story).url] }),
     articleSection: story.category, inLanguage: 'en', datePublished: story.published,
     author: { '@type': 'Organization', name: 'The Wandered', url: siteUrl + editorialUrl }, publisher,
     isPartOf: { '@type': 'CollectionPage', '@id': archiveUrl },

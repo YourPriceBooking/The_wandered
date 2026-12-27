@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { archivePath, newsCategories, newsHref, newsPolicyPath, newsTitle, storyLabel, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
+import { archivePath, hasNewsPhoto, newsCategories, newsHref, newsPolicyPath, newsTitle, storyLabel, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
 import { newsLink, newsNavigation, trackNews } from '@/utils/trackNews';
 import shared from '../Travel-resources.module.scss';
 import s from './NewsFeed.module.scss';
@@ -22,7 +22,7 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
         const { id, title, photo, source } = story;
         return (
           <article key={id} id={'news-' + id}>
-            <Image unoptimized loading="lazy" src={photo.src} width={640} height={320} alt={photo.alt} />
+            {hasNewsPhoto(photo) && <Image unoptimized loading="lazy" src={photo.src} width={640} height={320} alt={photo.alt} />}
             <div className={s.body}>
               <div className={s.meta}>
                 <strong>{storyLabel(story)}</strong>
@@ -46,7 +46,8 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
                     {source.updated ? 'Source updated ' : 'Source published '}{dateFormat.format(new Date(source.date))}
                   </time>
                 </div>
-                Photo by <a href={photo.href} {...newTab('Photo by ' + photo.credit)}>{photo.credit}</a>
+                {hasNewsPhoto(photo) && <>Photo by <a href={photo.href} {...newTab('Photo by ' + photo.credit)}>{photo.credit}</a></>}
+                {story.autoPublished && <a href={newsPolicyPath}>Drafted with AI · Published automatically</a>}
               </footer>
             </div>
           </article>

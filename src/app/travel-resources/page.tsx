@@ -1,6 +1,6 @@
 import 'leaflet/dist/leaflet.css';
 import { readNotices } from '@/services/officialNews';
-import { travelNews } from '@/defaultData/travelNews';
+import { readEdition } from '@/services/newsEdition';
 import { currentNews, newsSection } from '@/utils/travelNews';
 import { airportFromQuery, airportsNear } from '@/services/resourceAirports';
 import { siteUrl } from '@/utils/articleUrl';
@@ -42,7 +42,7 @@ const webPage = {
 export default async function TravelResourcesPage({ searchParams }: {
   searchParams: { stop?: string | string[]; airport?: string | string[]; map?: string | string[] };
 }) {
-  const now = new Date();
+  const { stories: travelNews, now } = await readEdition();
   const { notices, scan, issues } = await readNotices(travelNews, now);
   const stories = currentNews(travelNews, now);
   const initialAirport = airportFromQuery(searchParams.airport);
