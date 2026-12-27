@@ -7,8 +7,8 @@ import { archiveHref, FIRST_CARDS, newsAddress, type NewsQuery } from '@/utils/n
 import { archivePath, newsPolicyPath } from '@/utils/travelNews';
 import { pageMetadata, socialImage } from '@/utils/seoMetadata';
 import { archiveDescription, archiveSchema, archiveTitle, heroImage, newsDate, updatesPath } from '@/utils/newsArchive';
-import ArchiveList, { ArchiveFilters } from './ArchiveList';
 import ArchiveTools from './ArchiveTools';
+import ArchiveList, { ArchiveFilters } from './ArchiveList';
 import { ReportLink } from './NewsLinks';
 import Trail from './Trail';
 import s from './News.module.scss';

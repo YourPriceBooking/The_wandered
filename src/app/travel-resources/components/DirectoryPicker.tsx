@@ -8,6 +8,7 @@ const pageSize = 40;
 
 interface Props<T> {
   kind: 'airport' | 'airline';
+  focusOnMount?: boolean;
   Heading: 'h2' | 'h3';
   label: string;
   placeholder: string;
@@ -22,7 +23,7 @@ interface Props<T> {
 }
 
 export default function DirectoryPicker<T extends { code: string; name: string }>({
-  kind, Heading, label, placeholder, empty, disambiguate, buildIndex, find, details, selection, choose, children,
+  kind, focusOnMount, Heading, label, placeholder, empty, disambiguate, buildIndex, find, details, selection, choose, children,
 }: Props<T>) {
   const id = 'flight-' + kind;
   const [ready, setReady] = useState(false);
@@ -39,6 +40,9 @@ export default function DirectoryPicker<T extends { code: string; name: string }
   const ambiguous = disambiguate?.(matches, text);
 
   useEffect(() => { setReady(true); }, []);
+  useEffect(() => {
+    if (ready && focusOnMount) input.current?.focus();
+  }, [ready, focusOnMount]);
   useEffect(() => {
     if (!open || index.length) return;
     const controller = new AbortController();

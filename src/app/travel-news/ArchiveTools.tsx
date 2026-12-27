@@ -1,16 +1,20 @@
 'use client';
 
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { airportHref, resourcePaths } from '@/utils/resourcePaths';
 import { archiveTool } from '@/utils/trackNews';
-import { airportIndex, searchAirports, type Airport } from '@/utils/airports';
+import type { Airport } from '@/utils/airports';
 import { defaultCity } from '@/utils/weather';
 import type { Place } from '@/utils/weatherCities';
-import CitySearch from '../travel-resources/components/CitySearch';
-import DirectoryPicker from '../travel-resources/components/DirectoryPicker';
 import { useForecast } from '../travel-resources/components/useForecast';
 import s from './ArchiveTools.module.scss';
+
+// Keep both search widgets and their styles out of the initial archive.
+const ArchiveSearch = dynamic(() => import('./ArchiveSearch'), {
+  ssr: false, loading: () => <span role="status">Loading search…</span>,
+});
 
 function ForecastPreview({ place }: { place: Place }) {
   const [now, setNow] = useState(0);
@@ -58,11 +62,6 @@ export default function ArchiveTools() {
   const [panel, setPanel] = useState<'airport' | 'city' | null>(null);
   const flightLink = useRef<HTMLAnchorElement>(null);
   const weatherLink = useRef<HTMLAnchorElement>(null);
-  const search = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (panel) search.current?.querySelector<HTMLInputElement>('[data-field]:not([hidden]) input')?.focus();
-  }, [panel]);
 
   function picker(kind: 'airport' | 'city', label: string) {
     return (
@@ -117,27 +116,21 @@ export default function ArchiveTools() {
           </a>
         </div>
       </div>
-      <div className={s.search} ref={search} id="trip-search" hidden={!panel}>
-        <div data-field="airport" hidden={panel !== 'airport'}>
-          <DirectoryPicker Heading="h3" kind="airport" label="Choose an airport for the flight tracker"
-            placeholder="City, airport or code" empty="No matching airport. Try its three-letter code."
-            buildIndex={airportIndex} find={searchAirports} selection=""
-            details={item => [item.city, item.region, item.country].filter(Boolean).join(', ')}
-            choose={item => {
-              if (!item) return;
+      <div className={s.search} id="trip-search" hidden={!panel}>
+        {panel && (
+          <ArchiveSearch panel={panel}
+            airport={item => {
               setAirport(item);
               setPanel(null);
               flightLink.current?.focus();
-            }}>{null}</DirectoryPicker>
-        </div>
-        <div data-field="city" hidden={panel !== 'city'}>
-          <h3>Choose a city for the forecast</h3>
-          <CitySearch choose={item => {
-            setCity(item);
-            setPanel(null);
-            weatherLink.current?.focus();
-          }} />
-        </div>
+            }}
+            city={item => {
+              setCity(item);
+              setPanel(null);
+              weatherLink.current?.focus();
+            }}
+          />
+        )}
       </div>
       <p className={s.sources}>
         Forecast in local time and °F from <a href="https://api.met.no/">MET Norway</a>.
