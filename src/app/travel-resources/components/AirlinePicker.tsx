@@ -24,7 +24,7 @@ function noMatch(query: string) {
   ) : 'No matching airline. Try its code or search by route below.';
 }
 
-export default function AirlinePicker() {
+export default function AirlinePicker({ Heading }: { Heading: 'h2' | 'h3' }) {
   const [selected, setSelected] = useState<Airline | null>(null);
   const [value, setValue] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -40,13 +40,13 @@ export default function AirlinePicker() {
 
   return (
     <div>
-      <DirectoryPicker
+      <DirectoryPicker Heading={Heading}
         kind="airline" label="Flight status by airline" placeholder="Airline, code or flight number"
         empty={noMatch} disambiguate={sharedCode}
         buildIndex={airlineIndex} find={searchAirlines} details={details}
         selection={selected ? selected.code + ' · ' + selected.name : ''} choose={choose}
       >
-        <h3>Flight status by airline</h3>
+        <Heading>Flight status by airline</Heading>
         <ul className={s.airlines}>
           {shortcuts.map(([name, url]) => (
             <li key={name}>

@@ -1,6 +1,8 @@
 import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { mapGuides } from '@/utils/mapGuides';
+import { stops } from '@/utils/weather';
 
 export type Place = {
   id: string;
@@ -156,4 +158,9 @@ export async function searchCities(text: string): Promise<Place[]> {
     if (places.length === 8) break;
   }
   return places;
+}
+
+// Forecast pages and the weather API must resolve the same place for a map link.
+export async function forecastPlace(id: string) {
+  return stops.find(stop => stop.id === id) ?? mapGuides.find(guide => guide.place.id === id)?.place ?? findCity(id);
 }

@@ -8,7 +8,7 @@ import type { Day, LocalHour } from '@/utils/weather';
 import type { Place } from '@/utils/weatherCities';
 import { trackTravelLink } from '@/utils/trackTravelLink';
 import { weatherGuides } from '@/utils/weatherGuides';
-import type { Result, WeatherState } from './useForecast';
+import { useForecast, type Result, type WeatherState } from './useForecast';
 import CitySearch from './CitySearch';
 import styles from '../Travel-resources.module.scss';
 import s from './Weather.module.scss';
@@ -94,7 +94,7 @@ function Comparison({ day, metric, id }: { day: Day; metric: boolean; id: string
   );
 }
 
-function WeatherCard({ result, metric, now }: { result: Result; metric: boolean; now: number }) {
+function WeatherCard({ result, metric, now, Heading }: { Heading: 'h2' | 'h3'; result: Result; metric: boolean; now: number }) {
   const { place, updated, hours } = result;
   const days = useMemo(() => forecastDays(hours, place.timezone, now), [hours, place.timezone, now]);
   const [key, setKey] = useState('');
@@ -105,7 +105,7 @@ function WeatherCard({ result, metric, now }: { result: Result; metric: boolean;
     <article className={s.card} aria-label="Destination forecast">
       <div className={s.destination}>
         <div>
-          <h3>{place.name}</h3>
+          <Heading>{place.name}</Heading>
           <p>{[place.region, place.country].filter(Boolean).join(', ')}</p>
           <small>Forecast updated {stamp.format(Date.parse(updated))}</small>
         </div>
@@ -127,10 +127,21 @@ function WeatherCard({ result, metric, now }: { result: Result; metric: boolean;
   );
 }
 
-export default function WeatherWidget({ selected, setSelected, weather, metric, setMetric }: {
+export function CityForecast({ initialPlace }: { initialPlace: Place }) {
+  const [selected, setSelected] = useState(initialPlace);
+  const [metric, setMetric] = useState(false);
+  const weather = useForecast(selected);
+  return <WeatherWidget standalone selected={selected} setSelected={setSelected} weather={weather}
+    metric={metric} setMetric={setMetric} />;
+}
+
+export default function WeatherWidget({ selected, setSelected, weather, metric, setMetric, standalone = false }: {
+  standalone?: boolean;
   selected: Place; setSelected: (city: Place) => void; weather: WeatherState;
   metric: boolean; setMetric: (metric: boolean) => void;
 }) {
+  const Heading = standalone ? 'h1' : 'h2';
+  const Subheading = standalone ? 'h2' : 'h3';
   const map = windyLinks(selected, metric);
   const guide = weatherGuides.find(item => item.stop === selected.id);
   const { forecast, failed } = weather;
@@ -166,7 +177,9 @@ export default function WeatherWidget({ selected, setSelected, weather, metric, 
   return (
     <section id="global-weather" aria-labelledby="global-weather-title" className={s.weather} ref={section}>
       <div className={s.heading}>
-        <h2 className={styles.title} id="global-weather-title">7-Day Weather Forecast by City</h2>
+        <Heading className={standalone ? styles.headerTitle : styles.title} id="global-weather-title">
+          7-Day Weather Forecast by City
+        </Heading>
         <div role="group" aria-label="Weather units">
           {[false, true].map(si => <button key={String(si)} type="button" aria-pressed={metric === si}
             onClick={() => setMetric(si)}>{si ? '°C' : '°F'}</button>)}
@@ -188,8 +201,8 @@ export default function WeatherWidget({ selected, setSelected, weather, metric, 
           ? <p className={s.retry}>Forecast unavailable for {selected.name}. <button type="button" onClick={() => select(selected, 'retry')}>Try again</button></p>
           : <p className={s.loading}>Loading forecast for {selected.name}…</p>)}
       </div>
-      {forecast && now > 0 && <WeatherCard key={forecast.place.id} result={forecast} now={now} metric={metric} />}
-      <h3 className={s.mapTitle}>Windy map · {selected.name}</h3>
+      {forecast && now > 0 && <WeatherCard Heading={Subheading} key={forecast.place.id} result={forecast} now={now} metric={metric} />}
+      <Subheading className={s.mapTitle}>Windy map · {selected.name}</Subheading>
       <p className={s.mapNote}>Explore nearby conditions. Windy uses its own forecast model and timeline.</p>
       <iframe
         className={styles.iframe}

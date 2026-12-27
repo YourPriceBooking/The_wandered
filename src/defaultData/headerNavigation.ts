@@ -5,6 +5,8 @@ export const travelTools = [
   'explore-world-map',
 ] as const;
 
+export { resourcePaths } from '@/utils/resourcePaths';
+
 const copy = {
   en: {
     lang: 'en',

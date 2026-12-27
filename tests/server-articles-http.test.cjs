@@ -367,6 +367,7 @@ test('sitemap is complete, same-origin, deduplicated and retains the verified ar
   const locations = [...dom.window.document.querySelectorAll('url > loc')].map((node) => node.textContent);
   assert.equal(locations.length, Number(response.headers.get('x-sitemap-urls')));
   assert.equal(new Set(locations).size, locations.length);
+  for (const route of resourcePages) assert.ok(locations.includes('https://www.thewandered.com' + route), route);
   assert.deepEqual(locations.filter(url => url.startsWith(newsHome)).sort(),
     [newsHome, ...publishedNews.map(story => newsHome + '/' + story.id)].sort());
   for (const path of ['/', '/ukraine','/poland','/usa','/canada','/australia','/singapore','/uncharted-planet','/travel-resources','/authors','/ukraine/authors','/poland/authors',journalArchivePath]) assert.ok(locations.includes('https://www.thewandered.com' + path));
@@ -417,6 +418,94 @@ for (const [country, language, updated] of [['usa','en','Updated'],['ukraine','u
   });
 }
 
+const resourcePages = ['/live-flights-map', '/global-weather', '/travel-news', '/explore-world-map', '/travel-guides'];
+
+test('each standalone resource has its own indexable page and share preview with a direct route back to the hub', async () => {
+  const { canonicalArticleUrl } = loadTs('src/utils/articleUrl.ts');
+  const headings = [
+    ['Live Flight Tracker & Airport Delays', '?airport=yul', 'live-flights-map'],
+    ['7-Day Weather Forecast by City', '?stop=mount-royal', 'global-weather'],
+    ['Interactive World Map & Distance Calculator', '?map=montreal', 'explore-world-map'],
+    ['Travel Guides by Destination', '?utm_source=travel', 'map-guides'],
+  ];
+  const paths = resourcePages.filter(path => path !== '/travel-news');
+  const descriptions = new Set();
+  for (const [index, path] of paths.entries()) {
+    const [heading, query, section] = headings[index];
+    const url = 'https://www.thewandered.com' + path;
+    assert.equal(canonicalArticleUrl(url, 'home'), undefined);
+    for (const suffix of ['', query]) {
+      const { response, dom } = await page(path + suffix);
+      try {
+        const d = dom.window.document;
+        assert.equal(response.status, 200);
+        assert.equal(response.redirected, false);
+        assert.deepEqual([...d.querySelectorAll('h1')].map(el => el.textContent), [heading]);
+        assert.equal(d.title, heading + ' | The Wandered');
+        assert.deepEqual([...d.querySelectorAll('link[rel="canonical"]')].map(link => link.href), [url]);
+        assert.equal(d.querySelector('meta[name="robots"]').content, 'index, follow');
+        assert.equal(d.querySelector('meta[property="og:url"]').content, url);
+        const image = 'https://www.thewandered.com/social' + path + '.png';
+        assert.equal(d.querySelector('meta[property="og:image"]').content, image);
+        assert.equal(d.querySelector('meta[name="twitter:image"]').content, image);
+        assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
+        const nav = d.querySelector('main nav[aria-label="Breadcrumbs"]');
+        assert.ok(nav.querySelector('a[href="/travel-resources"]'));
+        const nodes = [...d.querySelectorAll('main script[type="application/ld+json"]')].map(el => JSON.parse(el.textContent));
+        const web = nodes.find(node => node['@id'] === url);
+        const trail = nodes.find(node => node['@type'] === 'BreadcrumbList');
+        assert.equal(web.breadcrumb['@id'], trail['@id']);
+        assert.equal(web.headline, heading);
+        assert.equal(web.description, d.querySelector('meta[name="description"]').content);
+        descriptions.add(web.description);
+        assert.deepEqual(trail.itemListElement.map(el => el.item), ['https://www.thewandered.com/', 'https://www.thewandered.com/travel-resources', url]);
+        assert.deepEqual([...d.querySelectorAll('main nav[aria-label="Travel tools and guides"] a')].map(a => a.getAttribute('href')),
+          resourcePages.filter(item => item !== path));
+        assert.ok(d.getElementById(section));
+        for (const other of ['global-weather', 'live-flights-map', 'explore-world-map', 'travel-news-trends']) {
+          if (other !== section) assert.equal(d.getElementById(other), null);
+        }
+        for (const a of d.querySelectorAll('main a[href^="#"]')) assert.ok(d.getElementById(a.hash.slice(1)), a.outerHTML);
+        if (path === '/travel-guides') {
+          assert.equal(web['@type'], 'CollectionPage');
+          assert.equal(web.mainEntity['@id'], url + '#map-guides');
+          assert.equal(d.querySelectorAll('#map-guides li h2').length, 6);
+          assert.equal(d.querySelectorAll('main iframe').length, 0);
+        }
+        if (path === '/global-weather') {
+          assert.match(d.querySelector('main iframe').title, suffix ? /Kondiaronk/ : /New York City/);
+        }
+        if (path === '/live-flights-map' && suffix) {
+          assert.ok(d.querySelector('a[href="https://www.flightstats.com/v2/flight-tracker/arrivals/YUL"]'));
+        }
+      } finally { dom.window.close(); }
+    }
+  }
+  assert.equal(descriptions.size, 4);
+});
+
+test('guide cards lead to a map with a working city forecast and relevant airport links', async () => {
+  const { mapGuides } = loadTs('src/utils/mapGuides.ts');
+  const airports = { 'new-york': 'JFK', montreal: 'YUL', shenandoah: 'IAD', uluru: 'AYQ', daintree: 'CNS', singapore: 'SIN' };
+  const { dom } = await page('/travel-guides');
+  try {
+    for (const { id, article, place } of mapGuides) {
+      const link = dom.window.document.querySelector('#map-guides a[href="/explore-world-map?map=' + id + '"]');
+      assert.ok(link.closest('li').querySelector('a[href="' + article + '"]'));
+      const map = await page(link.getAttribute('href'));
+      try {
+        const section = map.dom.window.document.getElementById('explore-world-map');
+        assert.equal(section.querySelector('input[aria-label="From city"]').value, place.name);
+        assert.ok(section.querySelector('a[href="/live-flights-map?airport=' + airports[id] + '"]'), id);
+        const weather = section.querySelector('a[href="/global-weather?stop=' + place.id + '"]');
+        const forecast = await page(weather.getAttribute('href'));
+        try { assert.ok(forecast.dom.window.document.querySelector('main iframe').title.includes(place.name), id); }
+        finally { forecast.dom.window.close(); }
+      } finally { map.dom.window.close(); }
+    }
+  } finally { dom.window.close(); }
+});
+
 test('travel shortcuts, named sections and practical answers are usable without JavaScript', async () => {
   const { dom } = await page('/travel-resources');
   try {
@@ -429,11 +518,11 @@ test('travel shortcuts, named sections and practical answers are usable without 
       ['map-guides', 'H3', 'Explore Destinations & Travel Guides'],
     ];
     // The page shortcuts replace the desktop strip here. Keep the mobile menu available.
-    assert.equal(d.querySelectorAll('nav:not(#mobile-navigation) a[href="/travel-resources#live-flights-map"]').length, 0);
-    assert.ok(d.querySelector('#mobile-navigation a[href="/travel-resources#live-flights-map"]'));
+    assert.equal(d.querySelectorAll('[class*="toolLinks"] a').length, 0);
+    assert.ok(d.querySelector('#mobile-navigation a[href="/live-flights-map"]'));
     const shortcuts = d.querySelector('main header nav[aria-label]');
     const links = [...shortcuts.querySelectorAll('a[href]')];
-    assert.deepEqual(links.map(a => a.getAttribute('href')), expected.map(([id]) => '#' + id));
+    assert.deepEqual(links.map(a => a.getAttribute('href')), resourcePages);
     for (const [id, tag, title] of expected) {
       const sections = d.querySelectorAll('#' + id);
       assert.equal(sections.length, 1);
@@ -1322,14 +1411,16 @@ for (const section of ['', 'ukraine', 'poland', 'usa', 'canada', 'australia', 's
     const resources = highlights.nextElementSibling;
     assert.equal(resources.getAttribute('aria-labelledby'), 'highlight-resources');
     assert.equal(resources.querySelector('h2').textContent, section === 'ukraine' ? 'Сервіси для подорожей' : section === 'poland' ? 'Narzędzia podróżne' : 'Travel resources');
-    const shortcuts = [...resources.querySelectorAll('a')];
+    assert.equal(resources.querySelector('h2 a').getAttribute('href'), '/travel-resources');
+    const shortcuts = [...resources.querySelectorAll(':scope > div > a')];
     assert.equal(shortcuts.length, 5);
     const game = shortcuts.at(-1);
     assert.equal(game.getAttribute('href'), '/daily-journal-of-your-price-booking-service-history#game-zone');
     assert.ok(game.textContent.includes('Game Zone'));
     assert.ok(game.textContent.includes(section === 'ukraine' ? 'Ігри онлайн без завантаження' : section === 'poland' ? 'Gry online bez pobierania' : 'Online games, no download required'));
     for (const link of shortcuts) {
-      assert.equal(link.querySelector('picture').dataset.scene, link.getAttribute('href').split('#')[1]);
+      const scene = ['live-flights-map', 'global-weather', 'travel-news-trends', 'explore-world-map', 'game-zone'][shortcuts.indexOf(link)];
+      assert.equal(link.querySelector('picture').dataset.scene, scene);
       assert.equal(link.querySelector('source').media, '(max-width: 900px)');
       const image = link.querySelector('img');
       assert.equal(image.getAttribute('loading'), 'lazy');
@@ -1353,17 +1444,14 @@ for (const section of ['', 'ukraine', 'poland', 'usa', 'canada', 'australia', 's
     assert.equal(pinned.querySelector('[class*="desktopNav"]'), null, 'Desktop navigation remains in document flow');
     assert.equal(d.querySelectorAll('[class*="countryPanel"] a').length, 6);
     const tools = [...d.querySelectorAll('[class*="toolLinks"] a')];
-    assert.deepEqual(tools.map(a => a.getAttribute('href')), [
-      '/travel-resources#live-flights-map', '/travel-resources#global-weather',
-      '/travel-resources#travel-news-trends', '/travel-resources#explore-world-map',
-    ]);
+    assert.deepEqual(tools.map(a => a.getAttribute('href')), resourcePages.slice(0, 4));
     tools.forEach((tool, i) => {
       assert.equal(shortcuts[i].getAttribute('href'), tool.getAttribute('href'));
       assert.equal(shortcuts[i].querySelector('span > span').textContent, tool.querySelector('span').textContent);
     });
     const mobile = pinned.querySelector('#mobile-navigation');
     assert.equal(mobile.querySelector('a').href, 'https://www.yourpricebooking.com/');
-    assert.deepEqual([...mobile.querySelectorAll('a[href^="/travel-resources#"]')].map(a => a.getAttribute('href')), tools.map(a => a.getAttribute('href')));
+    assert.deepEqual([...mobile.querySelectorAll('[class*="mobileToolGrid"] a')].map(a => a.getAttribute('href')), tools.map(a => a.getAttribute('href')));
     const forms = [...d.querySelectorAll('form[role="search"]')];
     assert.ok(forms.length);
     forms.forEach(form => { assert.equal(form.getAttribute('action'), '/wandered-posts'); assert.equal(form.method, 'get'); });

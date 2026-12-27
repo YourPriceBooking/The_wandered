@@ -7,7 +7,7 @@ import HouseIcon from '../../../public/HouseIcon';
 import BackArrow from '../TopSection/BackArrow/BackArrow';
 import SearchField from './SearchField/SearchField';
 import { authorsPath } from '@/defaultData/authorsCopy';
-import { getHeaderCopy, travelTools } from '@/defaultData/headerNavigation';
+import { getHeaderCopy, resourcePaths, travelTools } from '@/defaultData/headerNavigation';
 import { journalPath } from '@/utils/journalSeo';
 import s from './Header.module.scss';
 
@@ -53,7 +53,8 @@ export default function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const countryActive = Object.keys(copy.countryNames).includes(section);
   const authorsHref = authorsPath(section);
-  const onArticle = Boolean(params.postPageLink);
+  const onResource = pathname === '/travel-resources' || Object.values(resourcePaths).some(path => path === '/' + section);
+  const onArticle = Boolean(params.postPageLink) && !onResource;
   const showBack = onArticle || pathname.startsWith(journalPath);
   const backCountry = countryActive || section === 'uncharted-planet' ? section : '';
   const stories = { href: '/', text: copy.home, active: pathname === '/' };
@@ -118,7 +119,14 @@ export default function Header() {
     </Link>
   ));
   const toolLinks = travelTools.map((id, index) => (
-    <Link href={`/travel-resources#${id}`} key={id} className={s.toolLink} onClick={closeMenus}>
+    <Link
+      href={resourcePaths[id]}
+      key={id}
+      className={s.toolLink}
+      aria-current={pathname === resourcePaths[id] ? 'page' : pathname.startsWith(resourcePaths[id] + '/') ? 'location' : undefined}
+      prefetch={false}
+      onClick={closeMenus}
+    >
       <NavigationIcon name={id} />
       <span>{copy.toolNames[index]}</span>
       <span className={s.toolArrow} aria-hidden="true">→</span>
@@ -128,7 +136,7 @@ export default function Header() {
   return (
     <div
       className={s.headerShell}
-      data-fragment-links={pathname === '/travel-resources' || pathname === journalPath || undefined}
+      data-fragment-links={pathname === journalPath || undefined}
       ref={root}
       lang={copy.lang}
       onKeyDown={(event) => {
@@ -232,7 +240,12 @@ export default function Header() {
                 <div className={s.gameRow}>{renderLink(games, 'games')}</div>
                 <div className={s.toolsHeading}>
                   <h2 className={s.menuHeading}>{copy.mobileTools}</h2>
-                  <Link href="/travel-resources" aria-label={copy.allTools} onClick={closeMenus}>
+                  <Link
+                    href="/travel-resources"
+                    aria-label={copy.allTools}
+                    aria-current={pathname === '/travel-resources' ? 'page' : pathname === resourcePaths['map-guides'] ? 'location' : undefined}
+                    onClick={closeMenus}
+                  >
                     {copy.all} <span aria-hidden="true">→</span>
                   </Link>
                 </div>
@@ -285,7 +298,8 @@ export default function Header() {
         </div>
         {pathname !== '/travel-resources' && (
           <nav className={s.tools} aria-label={copy.tools}>
-            <a href="/travel-resources" className={s.toolsLabel}>{copy.tools}</a>
+            <a href="/travel-resources" className={s.toolsLabel}
+              aria-current={pathname === resourcePaths['map-guides'] ? 'location' : undefined}>{copy.tools}</a>
             <div className={s.toolLinks}>{toolLinks}</div>
           </nav>
         )}

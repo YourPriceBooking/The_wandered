@@ -7,8 +7,12 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { JSDOM } = require('jsdom');
 const load = require('./helpers/load-ts.cjs');
-const { getHeaderCopy, travelTools } = load('src/defaultData/headerNavigation.ts');
+const navigation = load('src/defaultData/headerNavigation.ts');
+const { getHeaderCopy } = navigation;
+const toolPaths = ['/live-flights-map', '/global-weather', '/travel-news', '/explore-world-map'];
 const sharedRoutes = {
+  '@/defaultData/headerNavigation': navigation,
+  'next/link': ({ children, ...props }) => React.createElement('a', { ...props, prefetch: undefined }, children),
   '@/defaultData/authorsCopy': load('src/defaultData/authorsCopy.ts'),
   '@/utils/journalSeo': load('src/utils/journalSeo.ts'),
 };
@@ -26,18 +30,17 @@ function component(file, mocks, globals = {}) {
   } });
   return exports.default;
 }
-for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 'singapore', 'uncharted-planet', 'wandered-posts', 'fixture-story', 'poland/fixture-story', 'uncharted-planet/fixture-story', 'ukraine/authors']) {
+for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 'singapore', 'uncharted-planet', 'wandered-posts', 'fixture-story', 'poland/fixture-story', 'uncharted-planet/fixture-story', 'ukraine/authors',
+  'travel-resources', 'travel-guides', 'live-flights-map', 'global-weather', 'explore-world-map', 'travel-news', 'travel-news/fixture-news']) {
   test(`header exposes the localized mobile menu and desktop navigation: ${route}`, () => {
     const section = route.split('/')[0];
     const pathname = route === 'home' ? '/' : '/' + route;
     const onArticle = route.endsWith('fixture-story');
     const Header = component('src/components/Header/Header.tsx', {
       'next/navigation': { usePathname: () => pathname, useParams: () => onArticle ? { postPageLink: 'fixture-story' } : {} },
-      'next/link': ({ children, ...props }) => React.createElement('a', props, children),
       '../../../public/HouseIcon': () => null,
       '../TopSection/BackArrow/BackArrow': () => null,
       './SearchField/SearchField': () => null,
-      '@/defaultData/headerNavigation': { getHeaderCopy, travelTools },
     });
     const dom = new JSDOM(renderToStaticMarkup(React.createElement(Header)));
     const d = dom.window.document;
@@ -49,11 +52,12 @@ for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 
     assert.ok(d.querySelector('.navigation'));
     assert.equal(d.querySelector('hotfx-shy-header .navigation'), null);
     const tools = [...d.querySelectorAll('.toolLinks a')];
-    assert.equal(tools.length, 4);
-    travelTools.forEach((id, i) => {
-      assert.equal(tools[i].getAttribute('href'), `/travel-resources#${id}`);
-      assert.ok(tools[i].textContent.includes(copy.toolNames[i]));
-    });
+    if (route === 'travel-resources') assert.equal(tools.length, 0);
+    else {
+      assert.equal(d.querySelector('.toolsLabel').getAttribute('href'), '/travel-resources');
+      assert.deepEqual(tools.map(a => a.getAttribute('href')), toolPaths);
+      tools.forEach((tool, i) => assert.ok(tool.textContent.includes(copy.toolNames[i])));
+    }
     const destinations = [...d.querySelectorAll('.countryPanel a')];
     assert.equal(destinations.length, 6);
     assert.deepEqual(destinations.map(a => a.getAttribute('href')), ['/ukraine', '/poland', '/usa', '/canada', '/australia', '/singapore']);
@@ -63,7 +67,7 @@ for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 
     assert.deepEqual(links.map(a => a.getAttribute('href')), [
       'https://www.yourpricebooking.com/', '/', '/uncharted-planet', ...destinations.map(a => a.getAttribute('href')),
       '/daily-journal-of-your-price-booking-service-history#game-zone', '/travel-resources',
-      ...tools.map(a => a.getAttribute('href')), authorsPath,
+      ...toolPaths, authorsPath,
     ]);
     assert.equal(links[0].target, '_blank');
     assert.ok(links[0].relList.contains('noopener'));
@@ -76,15 +80,31 @@ for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 
     if (route === 'wandered-posts') assert.equal(current.length, 0);
     else {
       assert.equal(current.length, 1);
-      const expected = onArticle ? (route.includes('/') ? '/' + section : '/') : pathname;
+      const expected = route === 'travel-guides' ? '/travel-resources' : route.startsWith('travel-news/') ? '/travel-news'
+        : onArticle ? (route.includes('/') ? '/' + section : '/') : pathname;
       assert.equal(current[0].getAttribute('href'), expected);
-      assert.equal(current[0].getAttribute('aria-current'), onArticle ? 'location' : 'page');
+      assert.equal(current[0].getAttribute('aria-current'), expected === pathname ? 'page' : 'location');
+      if (route !== 'travel-resources' && (toolPaths.includes(expected) || route === 'travel-guides')) {
+        const desktop = d.querySelectorAll('.tools [aria-current]');
+        assert.equal(desktop.length, 1);
+        assert.equal(desktop[0].getAttribute('href'), expected);
+        assert.equal(desktop[0].getAttribute('aria-current'), current[0].getAttribute('aria-current'));
+      }
     }
     const ids = [...d.querySelectorAll('[id]')].map(x => x.id);
     assert.equal(new Set(ids).size, ids.length);
     dom.window.close();
   });
 }
+
+test('all dashboard shortcuts have standalone destinations without JavaScript', () => {
+  const TravelNavigation = component('src/app/travel-resources/components/TravelNavigation.tsx', {});
+  const dom = new JSDOM(renderToStaticMarkup(React.createElement(TravelNavigation)));
+  const links = [...dom.window.document.querySelectorAll('nav[aria-label] a[href]')];
+  assert.deepEqual(links.map(link => link.getAttribute('href')), [...toolPaths, '/travel-guides']);
+  assert.ok(links.every(link => link.textContent.trim()));
+  dom.window.close();
+});
 
 test('header search keeps an accessible submit name and a native GET fallback', () => {
   const Search = component('src/components/Header/SearchField/SearchField.tsx', {
@@ -116,11 +136,9 @@ test('menus and search close on Escape, outside press and route changes, restori
   dom.window.matchMedia = () => viewport;
   const Header = component('src/components/Header/Header.tsx', {
     'next/navigation': { usePathname: () => pathname, useParams: () => ({}) },
-    'next/link': ({ children, ...props }) => React.createElement('a', props, children),
     '../../../public/HouseIcon': () => null,
     '../TopSection/BackArrow/BackArrow': () => null,
     './SearchField/SearchField': () => React.createElement('form', null, React.createElement('input', { type: 'search' })),
-    '@/defaultData/headerNavigation': { getHeaderCopy, travelTools },
   }, { document: dom.window.document, window: dom.window });
   const { createRoot } = require('react-dom/client');
   const root = createRoot(dom.window.document.getElementById('root'));
@@ -150,7 +168,7 @@ test('menus and search close on Escape, outside press and route changes, restori
     assert.equal(panel.hidden, true);
     assert.equal(d.activeElement, toggle);
     d.addEventListener('click', event => { if (event.target.closest('a')) event.preventDefault(); });
-    for (const selector of ['.booking', 'a[href$="#global-weather"]', 'a[href$="#game-zone"]']) {
+    for (const selector of ['.booking', 'a[href="/global-weather"]', 'a[href$="#game-zone"]']) {
       await React.act(async () => summary.click());
       await React.act(async () => menu.querySelector(selector).click());
       assert.equal(menu.open, false);

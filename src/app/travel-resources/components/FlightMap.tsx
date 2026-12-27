@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { flightSource, trackFlight } from '@/utils/trackFlights';
 import type { Airport } from '@/utils/airports';
@@ -27,9 +27,17 @@ const airports = [
   ['IAD', 'Washington Dulles'], ['DCA', 'Washington Reagan'],
 ];
 
-export default function FlightMap({ selected, setSelected }: {
+export function FlightTracker({ initialAirport }: { initialAirport: Airport | null }) {
+  const [selected, setSelected] = useState(initialAirport);
+  return <FlightMap standalone selected={selected} setSelected={setSelected} />;
+}
+
+export default function FlightMap({ selected, setSelected, standalone = false }: {
+  standalone?: boolean;
   selected: Airport | null; setSelected: (airport: Airport | null) => void;
 }) {
+  const Heading = standalone ? 'h1' : 'h2';
+  const Subheading = standalone ? 'h2' : 'h3';
   const initialAirport = useRef(selected).current;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -54,7 +62,9 @@ export default function FlightMap({ selected, setSelected }: {
   return (
     <section id="live-flights-map" aria-labelledby="live-flights-map-title" className={s.flights} ref={section}>
       <div className={s.heading}>
-        <h2 id="live-flights-map-title" className={shared.title}>Live Flight Tracker &amp; Airport Delays</h2>
+        <Heading id="live-flights-map-title" className={standalone ? shared.headerTitle : shared.title}>
+          Live Flight Tracker &amp; Airport Delays
+        </Heading>
         <a {...flightSource('aircraft_map', selected ? { airport_code: selected.code } : {})}
           href={mapUrl} target="_blank" rel="noopener noreferrer">
           Open ADS-B Exchange in a new tab <span aria-hidden="true">↗</span>
@@ -66,8 +76,8 @@ export default function FlightMap({ selected, setSelected }: {
       </p>
       <div className={s.checks}>
         <div>
-          <AirportPicker selected={selected} choose={choose}>
-            <h3><label htmlFor="flight-airport">U.S. airport delays</label></h3>
+          <AirportPicker Heading={Subheading} selected={selected} choose={choose}>
+            <Subheading><label htmlFor="flight-airport">U.S. airport delays</label></Subheading>
             <form action="https://www.fly.faa.gov/fly/flyfaa/flyfaaindex" method="get" target="_blank" rel="noopener noreferrer"
               onSubmit={() => trackFlight('tool_source_click', 'faa_form', {}, 'www.fly.faa.gov')}>
               <select id="flight-airport" name="ARPT" defaultValue="" required>
@@ -84,7 +94,7 @@ export default function FlightMap({ selected, setSelected }: {
             See U.S. delays on FAA <span aria-hidden="true">↗</span>
           </a>
         </div>
-        <AirlinePicker />
+        <AirlinePicker Heading={Subheading} />
       </div>
       <iframe className={shared.iframe} title={'Live aircraft tracking map from ADS-B Exchange' + (selected ? ' near ' + selected.code : '')}
         src={mapUrl} width={960} height={450} loading="lazy" />

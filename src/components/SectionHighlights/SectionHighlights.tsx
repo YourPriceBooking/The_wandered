@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { getHeaderCopy, travelTools } from '@/defaultData/headerNavigation';
+import { getHeaderCopy, resourcePaths, travelTools } from '@/defaultData/headerNavigation';
 import { getSectionHighlights } from '@/services/getOtherSectionStories';
 import { journalPath } from '@/utils/journalSeo';
 import { languageForCountry } from '@/utils/seoMetadata';
@@ -33,7 +33,7 @@ export default async function SectionHighlights({ currentSection }: { currentSec
 
   const cards = [
     ...travelTools.map((id, index) => ({
-      id, name: navigation.toolNames[index], href: `/travel-resources#${id}`,
+      id, name: navigation.toolNames[index], href: resourcePaths[id],
     })),
     { id: 'game-zone', name: 'Game Zone', href: `${journalPath}#game-zone` },
   ];
@@ -66,7 +66,9 @@ export default async function SectionHighlights({ currentSection }: { currentSec
         </section>
       )}
       <section className={s.resources} aria-labelledby="highlight-resources">
-        <h2 className={s.heading} id="highlight-resources">{labels.resources}</h2>
+        <h2 className={s.heading} id="highlight-resources">
+          <Link href="/travel-resources" hrefLang="en" prefetch={false}>{labels.resources}</Link>
+        </h2>
         <div className={s.cards}>
           {cards.map(({ id, name, href }) => (
             <Link key={id} href={href} hrefLang="en" prefetch={false}

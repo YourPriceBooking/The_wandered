@@ -205,6 +205,9 @@ for (const [path, stop, marker, label] of [
     click(forecast);
     const common = { tool: 'weather', guide_path: path, stop_id: stop };
     assert.deepEqual(calls, [['event', 'article_to_tool', { ...common, action: 'guide', link_url: origin + forecast }]]);
+    window.history.replaceState({}, '', '/global-weather?stop=' + stop);
+    click(path);
+    assert.deepEqual(calls.pop(), ['event', 'tool_to_guide', { ...common, action: window.location.hostname, link_url: article }]);
     window.history.replaceState({}, '', forecast);
     click(path, 1);
     click(marker);

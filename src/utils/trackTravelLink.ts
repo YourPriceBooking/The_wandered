@@ -10,7 +10,7 @@ export function trackTravelLink(event: React.MouseEvent<HTMLElement>) {
   if (!link || link.hasAttribute('download')) return;
 
   const { pathname, origin } = window.location;
-  const returning = pathname === '/travel-resources';
+  const returning = pathname === '/travel-resources' || pathname === '/global-weather';
   const map = mapGuides.find(item => pathname === item.article && link.href === origin + mapHref(item.id));
   if (map) {
     sendGAEvent('event', 'article_to_tool', {
