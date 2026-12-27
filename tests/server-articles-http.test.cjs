@@ -744,29 +744,81 @@ function checkNewsPage(d, canonical, type) {
   return schemas;
 }
 
-test('Travel News archive links every editorial story in the initial HTML and CollectionPage', async () => {
-  const { response, dom } = await page('/travel-news');
+test('Travel News HTML, archive links and structured data agree on each slice without JavaScript', async () => {
+  const seen = [];
+  let path = '/travel-news';
+  for (let i = 1; path; i++) {
+    const { response, dom } = await page(path);
+    try {
+      assert.equal(response.status, 200);
+      const d = dom.window.document;
+      const canonical = new URL(path, newsHome).href;
+      const schemas = checkNewsPage(d, canonical, 'website');
+      assert.equal(d.querySelector('main h1').textContent, i === 1 ? 'Travel News' : 'Travel News · Page ' + i);
+      assert.ok(d.querySelector('main a[href="/authors#travel-news-policy"]'));
+      const links = [...d.querySelectorAll('main ol a[href^="/travel-news/"]')];
+      const expected = publishedNews.slice(seen.length, seen.length + (i === 1 ? 21 : 50));
+      assert.deepEqual(links.map(link => link.getAttribute('href')), Array.from(expected, story => '/travel-news/' + story.id));
+      const collection = schemas.find(node => node['@type'] === 'CollectionPage');
+      assert.equal(collection.url, canonical);
+      assert.equal(collection.mainEntity['@type'], 'ItemList');
+      const entries = collection.mainEntity.itemListElement;
+      assert.equal(entries.length, expected.length);
+      entries.forEach((entry, n) => {
+        assert.equal(entry.position, n + 1);
+        assert.equal(links[n].querySelector(i === 1 && n < 11 ? 'h2' : 'h3').textContent, entry.name);
+        assert.equal(links[n].querySelector('strong').textContent.endsWith('· Guide'), expected[n].format === 'guide');
+        assert.equal(entry.url ?? entry.item?.url ?? entry.item, new URL(links[n].getAttribute('href'), newsHome).href);
+      });
+      seen.push(...expected);
+      assert.equal(d.querySelectorAll('main #archive-rows li').length, Math.max(0, expected.length - (i === 1 ? 11 : 0)));
+      assert.equal(d.querySelectorAll('main #archive-rows img, main iframe').length, 0);
+      assert.equal(d.querySelector('main a[rel="prev"]')?.getAttribute('href'),
+        i === 1 ? undefined : i === 2 ? '/travel-news' : '/travel-news?page=' + (i - 1));
+      path = d.querySelector('main a[rel="next"]')?.getAttribute('href');
+      assert.equal(path, seen.length < publishedNews.length ? '/travel-news?page=' + (i + 1) : undefined);
+      const tools = d.querySelector('main section[aria-labelledby="plan-trip"]');
+      for (const url of ['/travel-resources', '/live-flights-map', '/global-weather', '/explore-world-map', '/travel-guides']) {
+        assert.ok(tools.querySelector('a[href="' + url + '"]'), url);
+      }
+    } finally { dom.window.close(); }
+  }
+  assert.equal(seen.length, publishedNews.length);
+});
+
+test('Travel News filters and numbered page boundaries work before hydration', async () => {
+  const { response, dom } = await page('/travel-news?category=flights');
   try {
     assert.equal(response.status, 200);
     const d = dom.window.document;
-    const schemas = checkNewsPage(d, newsHome, 'website');
-    assert.equal(d.querySelector('main h1').textContent, 'Travel News');
-    assert.ok(d.querySelector('main a[href="/authors#travel-news-policy"]'));
-    const links = [...d.querySelectorAll('main a[href^="/travel-news/"]')];
-    assert.deepEqual(links.map(link => link.getAttribute('href')).sort(),
-      Array.from(publishedNews, story => '/travel-news/' + story.id).sort());
-    const collection = schemas.find(node => node['@type'] === 'CollectionPage');
-    assert.equal(collection.url, newsHome);
-    assert.equal(collection.mainEntity['@type'], 'ItemList');
-    const entries = collection.mainEntity.itemListElement;
-    assert.equal(entries.length, publishedNews.length);
-    entries.forEach((entry, i) => {
-      assert.equal(entry.position, i + 1);
-      assert.equal(links[i].querySelector('h2').textContent, entry.name);
-      assert.equal(links[i].querySelector('strong').textContent.endsWith('· Guide'), publishedNews[i].format === 'guide');
-      assert.equal(entry.url ?? entry.item?.url ?? entry.item, new URL(links[i].getAttribute('href'), newsHome).href);
-    });
+    assert.ok(d.querySelector('meta[name="robots"][content*="noindex"]'));
+    assert.equal(d.querySelector('main a[aria-current="page"]').textContent, 'Flights');
+    const hrefs = [...d.querySelectorAll('main ol a[href^="/travel-news/"]')].map(a => a.getAttribute('href'));
+    assert.deepEqual(hrefs, Array.from(publishedNews.filter(s => s.category === 'Flights').slice(0, 21), s => '/travel-news/' + s.id));
   } finally { dom.window.close(); }
+  for (const suffix of ['page=0', 'page=99999999', 'page=1&page=2', 'category=undefined', 'category=flights&category=flights']) {
+    const bad = await fetch(base + '/travel-news?' + suffix);
+    assert.equal(bad.status, 404, suffix);
+  }
+  const alias = await fetch(base + '/travel-news?category=flights&page=1', { redirect: 'manual' });
+  assert.equal(alias.status, 308);
+  assert.equal(new URL(alias.headers.get('location'), base).search, '?category=flights');
+});
+
+test('Travel News continuation sends compact rows and rejects invalid requests or missing cursors', async () => {
+  const url = base + '/api/travel-news-archive?page=2';
+  for (const suffix of ['', '&after=../bad', '&page=3&after=test', '&after=a&after=b', '&category=bad&after=x']) {
+    assert.equal((await fetch(url + suffix)).status, 400);
+  }
+  assert.equal((await fetch(url + '&after=withdrawn-id')).status, 409);
+  const response = await fetch(url + '&after=' + publishedNews[0].id);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const { rows, remaining } = await response.json();
+  assert.deepEqual(rows.map(s => s.id), Array.from(publishedNews.slice(1, 51), s => s.id));
+  assert.equal(remaining, Math.max(0, publishedNews.length - 51));
+  assert.ok(rows.every(s => !('photo' in s || 'links' in s || 'source' in s || 'summary' in s || 'description' in s)));
 });
 
 for (const story of publishedNews) {
