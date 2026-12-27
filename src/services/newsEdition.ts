@@ -1,35 +1,119 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
+import publishers from '@/defaultData/newsPublishers.json';
 import { travelNews } from '@/defaultData/travelNews';
-import { readPublished } from '@/services/newsDesk.js';
 import { details, type Details } from '@/utils/newsArchive';
-import { identity } from '@/utils/newsRules.js';
-import type { TravelStory } from '@/utils/travelNews';
+import { eastern, identity, storyUrl, timely } from '@/utils/newsRules.js';
+import { newsCategories, newsPolicyPath, type TravelStory } from '@/utils/travelNews';
 
-// The eight original URLs are permanent. A release and the active desk can
-// overlap, so keep the same precedence here as in the official notices feed.
+const endpoint = 'https://www.thewandered.com/blog/api/travel-news/public';
+
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+const unsafeText = new RegExp(String.raw`[<>\p{Cc}\p{Cf}]|(?:https?:|www\.)`, 'iu');
+
+function plain(value: unknown, min: number, max: number): value is string {
+  return typeof value === 'string' && value.trim().length >= min && value.length <= max &&
+    !unsafeText.test(value);
+}
+
+function date(value: unknown): value is string {
+  return typeof value === 'string' && timely({ date: value, title: '' }, value);
+}
+
+// Accept the Blog API's public projection only. Never spread arbitrary response
+// fields into a client component, metadata, JSON-LD or the sitemap.
+function report(value: unknown, today: string): { story: TravelStory; details: Details } | undefined {
+  if (!record(value) || !record(value.story) || !record(value.details) ||
+    'status' in value || 'notice' in value || 'copy' in value || 'status' in value.story) return;
+  const { id, title, country, summary, published, through, source, aiDrafted, autoPublished, format } = value.story;
+  const topic = value.story.category;
+  const category = newsCategories.find(name => name === topic);
+  const { description, sections } = value.details;
+  if (!category || format !== 'news' || !record(source) ||
+    typeof id !== 'string' || !/^[a-z0-9-]{1,64}-[a-f0-9]{10}$/.test(id) ||
+    typeof aiDrafted !== 'boolean' || typeof autoPublished !== 'boolean' || (autoPublished && !aiDrafted) ||
+    !date(published) || !date(through) || !date(source.date) ||
+    source.date > published || published > today || through < published ||
+    !timely({ date: source.date, title: '' }, through) ||
+    !plain(title, 20, 110) || !plain(country, 2, 60) || !plain(summary, 80, 650) ||
+    !plain(description, 65, 180) || !Array.isArray(sections) || sections.length < 2 || sections.length > 4) return;
+
+  const publisher = publishers.find(entry => entry.name === source.name);
+  if (!publisher || typeof source.href !== 'string' || storyUrl(publisher, source.href) !== source.href ||
+    !id.endsWith('-' + createHash('sha256').update(source.href).digest('hex').slice(0, 10))) return;
+  const body: Details['sections'] = [];
+  for (const section of sections) {
+    if (!record(section) || !plain(section.heading, 4, 100) ||
+      !Array.isArray(section.paragraphs) || section.paragraphs.length < 1 || section.paragraphs.length > 3 ||
+      !section.paragraphs.every(paragraph => plain(paragraph, 30, 1200))) return;
+    body.push({ heading: section.heading, paragraphs: section.paragraphs });
+  }
+
+  // New reports use first-party social artwork and a fixed planning link.
+  // The eight historical reports below keep their bespoke photos and links.
+  return {
+    story: {
+      id, title, country, summary, published, through, category, aiDrafted, autoPublished, format,
+      source: { name: publisher.name, href: source.href, date: source.date, updated: publisher.id === 'state' },
+      photo: { src: '/social/travel-resources.png', alt: 'The Wandered Travel Resources',
+        credit: 'The Wandered', href: newsPolicyPath },
+      links: [category === 'Flights'
+        ? { kind: 'flights', label: 'Check airports and flights', href: '/live-flights-map' }
+        : { kind: 'weather', label: 'Check your local forecast', href: '/global-weather' }],
+    },
+    details: { description, sections: body },
+  };
+}
+
+async function publicEdition() {
+  const url = new URL(process.env.TRAVEL_NEWS_PUBLIC_URL || endpoint);
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash ||
+    url.pathname !== '/blog/api/travel-news/public') throw new Error('Invalid Travel News public URL.');
+  const response = await fetch(url.href, {
+    cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(4000),
+    headers: { Accept: 'application/json' },
+  });
+  if (response.status !== 200 || !response.headers.get('content-type')?.startsWith('application/json')) {
+    throw new Error('Travel News is unavailable.');
+  }
+  const data: unknown = await response.json();
+  if (!record(data) || data.version !== 1 || !Array.isArray(data.published) || !('snapshot' in data)) {
+    throw new Error('Invalid Travel News response.');
+  }
+  return { published: data.published, snapshot: data.snapshot };
+}
+
+// Original URLs take precedence across releases, even if an upstream row overlaps.
 function keys(story: TravelStory) {
   const sources = [story.source, ...story.links.filter(link => link.kind === 'source')];
   return ['id:' + story.id, ...sources.flatMap(link => identity(link.href, story.title))];
 }
 
+// One request supplies both the published stories and the official notices.
+// Page loaders memoize this edition for metadata and HTML within a request.
 export async function readEdition(now = new Date()) {
   const stories = [...travelNews];
   const reports = { ...details };
   try {
-    // The shared JavaScript reader validates and projects only public fields.
-    const published = await readPublished(undefined, now) as { story: TravelStory; details: Details }[];
+    const { published, snapshot } = await publicEdition();
     const seen = new Set(stories.flatMap(keys));
-    for (const entry of published) {
+    const today = eastern.format(now);
+    let complete = true;
+    for (const value of published) {
+      const entry = report(value, today);
+      if (!entry) { complete = false; continue; }
       const identifiers = keys(entry.story);
       if (identifiers.some(key => seen.has(key))) continue;
       identifiers.forEach(key => seen.add(key));
       stories.push(entry.story);
       reports[entry.story.id] = entry.details;
     }
+    return { now, stories, details: reports, snapshot, complete };
   } catch {
-    // Retain the original edition during a storage failure. Do not log source material.
     console.error('Travel News could not read published reports');
-    return { now, stories: travelNews, details };
+    return { now, stories: travelNews, details, snapshot: null, complete: false };
   }
-  return { now, stories, details: reports };
 }

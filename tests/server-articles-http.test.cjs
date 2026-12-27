@@ -11,13 +11,25 @@ const { newsArchive } = loadTs('src/utils/travelNews.ts');
 const publishedNews = newsArchive(travelNews);
 const newsHome = 'https://www.thewandered.com/travel-news';
 let server, base, logPath, temp;
-const editorKey = require('node:crypto').randomBytes(24).toString('hex');
+let newsServer, newsStatus = 200, newsRequests = 0;
+const publicEdition = { version: 1, published: [], snapshot: null };
 const firstPageCards = { '': 27, ukraine: 27, poland: 27, usa: 15, canada: 9, australia: 0, singapore: 27, 'uncharted-planet': 27 };
 
 before(async () => {
   temp = fs.mkdtempSync(path.join(__dirname, '../.next/article-http-'));
   logPath = path.join(temp, 'lookups.log');
   require('./fixtures/guide-inventory.cjs')(path.join(temp, 'cache'));
+  newsServer = require('node:http').createServer((req, res) => {
+    assert.equal(req.url, '/blog/api/travel-news/public');
+    assert.equal(req.method, 'GET');
+    assert.equal(req.headers.authorization, undefined);
+    assert.equal(req.headers.cookie, undefined);
+    newsRequests++;
+    res.writeHead(newsStatus, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(publicEdition));
+  });
+  await new Promise(resolve => newsServer.listen(0, '127.0.0.1', resolve));
+  const newsUrl = 'http://127.0.0.1:' + newsServer.address().port + '/blog/api/travel-news/public';
   const socket = net.createServer();
   await new Promise((resolve) => socket.listen(0, '127.0.0.1', resolve));
   const port = socket.address().port;
@@ -25,7 +37,7 @@ before(async () => {
   base = `http://127.0.0.1:${port}`;
   const log = fs.openSync(path.join(temp, 'server.log'), 'w');
   server = spawn(process.execPath, ['--require', path.join(__dirname, 'fixtures/seo-api.cjs'), 'node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    cwd: path.join(__dirname, '..'), env: { ...process.env, ARTICLE_FIXTURE_LOG: logPath, SEO_FIXTURE_AUTHOR_DIRECTORY: '1', SEO_CACHE_DIRECTORY: path.join(temp, 'cache'), TRAVEL_NEWS_DIRECTORY: path.join(temp, 'news'), TRAVEL_NEWS_ADMIN_KEY: editorKey, TRAVEL_NEWS_ADMIN_ORIGIN: 'https://admin.example', TRAVEL_NEWS_OPENAI_KEY: '', TRAVEL_NEWS_MODEL: '' }, stdio: ['ignore', log, log],
+    cwd: path.join(__dirname, '..'), env: { ...process.env, ARTICLE_FIXTURE_LOG: logPath, SEO_FIXTURE_AUTHOR_DIRECTORY: '1', SEO_CACHE_DIRECTORY: path.join(temp, 'cache'), TRAVEL_NEWS_PUBLIC_URL: newsUrl }, stdio: ['ignore', log, log],
   });
   fs.closeSync(log);
   for (let attempt = 0; attempt < 80; attempt++) {
@@ -36,6 +48,7 @@ before(async () => {
   throw new Error(fs.readFileSync(path.join(temp, 'server.log'), 'utf8'));
 });
 after(async () => {
+  newsServer?.close();
   if (server && server.exitCode === null) {
     const closed = new Promise((resolve) => server.once('exit', resolve));
     server.kill('SIGTERM');
@@ -909,9 +922,6 @@ test('Travel News query variants stay canonical and unknown slugs return 404 wit
 });
 
 test('verified notices and their citations appear and expire without a rebuild', async () => {
-  const dir = path.join(temp, 'news');
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, 'verified.json');
   const now = new Date();
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(now);
   const notice = {
@@ -921,11 +931,11 @@ test('verified notices and their citations appear and expire without a rebuild',
   const items = [notice, notice, { ...notice, url: 'https://untrusted.example/example/' },
     ...[1, 2, 3].map(i => ({ ...notice, title: 'New flight ' + i, url: notice.url + i }))];
   function write(data) {
-    fs.writeFileSync(file, JSON.stringify({
+    publicEdition.snapshot = {
       version: 1, items: data, generatedAt: notice.checkedAt,
       sources: [{ id: 'state', unavailable: true, error: 'private error details' }, { id: 'nps', failures: 2 },
         { id: 'faa', error: 'private error details' }, { id: 'pit', verified: 4 }, { id: 'untrusted', failures: 1 }],
-    }));
+    };
   }
   async function verify(expected) {
     const { dom } = await page('/travel-resources');
@@ -959,9 +969,9 @@ test('verified notices and their citations appear and expire without a rebuild',
     await verify(4);
     write([{ ...notice, checkedAt: new Date(now.getTime() - 86400000).toISOString() }]);
     await verify(0);
-    fs.writeFileSync(file, 'broken');
+    publicEdition.snapshot = 'broken';
     await verify(0);
-  } finally { fs.rmSync(file, { force: true }); }
+  } finally { publicEdition.snapshot = null; }
 });
 
 test('travel resources open New York City with a worldwide search and an embedded Windy map', async () => {
@@ -1702,74 +1712,67 @@ test('Montréal retains separate arrival, map and forecast links in the article 
   } finally { dom.window.close(); }
 });
 
-test('desk authentication, CORS and the complete draft → news → withdrawal cycle on the running site', async () => {
-  const dir = path.join(temp, 'news');
-  fs.mkdirSync(dir, { recursive: true });
+test('Blog API publication and withdrawal update article, feed, archive and sitemap together', async () => {
   const now = new Date();
-  const copy = require('./fixtures/news-copy.cjs');
+  const { title, country, summary, description, sections } = require('./fixtures/news-copy.cjs');
   const notice = {
     publisher: 'pit', category: 'Flights', title: 'New nonstop service to Sample Bay starts in May',
     url: 'https://blueskypit.com/fixture-season/', checkedAt: now.toISOString(),
     date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(now),
   };
-  fs.writeFileSync(path.join(dir, 'verified.json'), JSON.stringify({
+  publicEdition.snapshot = {
     version: 1, generatedAt: notice.checkedAt, sources: [{ id: 'pit' }], items: [notice],
-  }));
-  const api = base + '/api/travel-news-desk';
-  const headers = { Origin: 'https://admin.example', Authorization: 'Bearer ' + editorKey, 'Content-Type': 'application/json' };
-  const preflight = await fetch(api, { method: 'OPTIONS', headers: { Origin: headers.Origin } });
-  assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), headers.Origin);
-  assert.equal((await fetch(api, { headers: { ...headers, Origin: 'https://admin.example.test' } })).status, 403);
-  assert.equal((await fetch(api)).status, 401);
-  assert.equal((await fetch(api, { method: 'POST', headers: { ...headers, Authorization: 'Bearer wrong' }, body: '{}' })).status, 401);
-  const response = await fetch(api, { headers });
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('Access-Control-Allow-Origin'), headers.Origin);
-  assert.match(response.headers.get('Cache-Control'), /no-store/);
-  assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
-  const desk = await response.json();
-  const id = desk.notices[0].id;
+  };
+  const id = 'new-nonstop-service-' + require('node:crypto').createHash('sha256').update(notice.url).digest('hex').slice(0, 10);
   const slug = '/travel-news/' + id;
-  let revision = desk.revision;
-  const post = async (action, body = {}, status = 200) => {
-    const res = await fetch(api, { method: 'POST', headers, body: JSON.stringify({ action, revision, id, ...body }) });
-    const value = await res.json();
-    assert.equal(res.status, status, value.error);
-    if (status === 200) revision = value.revision;
-    return value;
+  const publication = {
+    story: {
+      title, summary, country, id, category: notice.category, published: notice.date, through: notice.date,
+      format: 'news', aiDrafted: true, autoPublished: true,
+      source: { name: 'Pittsburgh International Airport', href: notice.url, date: notice.date },
+    },
+    details: { description, sections },
   };
   const checkVisibility = async visible => {
+    const beforeArticle = newsRequests;
     const article = await fetch(base + slug);
     assert.equal(article.status, visible ? 200 : 404);
     const html = await article.text();
-    assert.equal(html.includes(copy.title), visible);
-    assert.equal(html.includes(copy.description), visible);
-    assert.equal(html.includes(copy.sections[1].paragraphs[0]), visible);
+    assert.equal(newsRequests, beforeArticle + 1, 'metadata and page share one fetch');
+    assert.equal(html.includes(title), visible);
+    assert.equal(html.includes(description), visible);
+    assert.equal(html.includes(sections[1].paragraphs[0]), visible);
     if (visible) {
       assert.ok(html.includes('"@type":"NewsArticle"'));
       assert.ok(html.includes('rel="canonical" href="' + newsHome + '/' + id + '"'));
       assert.ok(html.includes(notice.url));
-      assert.ok(!html.includes('Drafted with AI'));
+      assert.ok(html.includes('Drafted with AI · Published automatically'));
       assert.match(html, /href="\/live-flights-map"[^>]*>Check airports and flights/);
     }
     for (const route of ['/travel-news', '/travel-news?category=flights', '/travel-resources', '/sitemap.xml']) {
+      const count = newsRequests;
       const body = await (await fetch(base + route)).text();
+      assert.equal(newsRequests, count + 1, route);
       assert.equal(body.includes(slug), visible, route);
-      assert.ok(!body.includes(editorKey));
-      assert.ok(!body.includes('Edited manually.'));
-      if (route !== '/sitemap.xml') assert.equal(body.includes(copy.title), visible, route);
+      if (route !== '/sitemap.xml') assert.equal(body.includes(title), visible, route);
       if (route === '/travel-resources') assert.equal(body.includes(notice.title), !visible);
     }
   };
-  assert.equal(desk.mode, 'manual');
-  await post('mode', { mode: 'auto' }, 400);
-  await post('create');
-  await post('save', { copy });
-  await post('publish', { revision: 0 }, 409);
-  await checkVisibility(false);
-  await post('publish');
-  await checkVisibility(true);
-  await post('withdraw');
-  await checkVisibility(false);
+  try {
+    await checkVisibility(false);
+    publicEdition.published = [publication];
+    await checkVisibility(true);
+    newsStatus = 503;
+    // A temporary API failure is not evidence that an article was withdrawn.
+    assert.ok((await fetch(base + slug)).status >= 500);
+    assert.equal((await fetch(base + '/travel-news')).status, 200);
+    assert.equal((await fetch(base + '/travel-news/' + publishedNews[0].id)).status, 200);
+    newsStatus = 200;
+    publicEdition.published = [];
+    await checkVisibility(false);
+  } finally {
+    publicEdition.published = [];
+    publicEdition.snapshot = null;
+    newsStatus = 200;
+  }
 });

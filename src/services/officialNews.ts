@@ -1,6 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import publishers from '@/defaultData/newsPublishers.json';
 import { newsCategories, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
 import { eastern, identity, storyUrl, timely } from '@/utils/newsRules.js';
@@ -41,27 +39,23 @@ export function selectNotices(snapshot: unknown, edition: TravelStory[], now = n
   return results.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export async function readNotices(edition: TravelStory[], now: Date) {
-  const directory = process.env.TRAVEL_NEWS_DIRECTORY || path.join(process.cwd(), '.cache/travel-news');
-  try {
-    const file = await readFile(path.join(directory, 'verified.json'), 'utf8');
-    const snapshot = JSON.parse(file);
-    const notices = selectNotices(snapshot, edition, now);
-    // Expose only a timestamp and known publisher/status codes, never raw feed errors or URLs.
-    const scan = typeof snapshot?.generatedAt === 'string' ? Date.parse(snapshot.generatedAt) : NaN;
-    if (snapshot?.version !== 1 || !Number.isFinite(scan) || scan > now.getTime() ||
-      !Array.isArray(snapshot.sources) || snapshot.sources.length > publishers.length) return { notices };
-    const issues: string[] = [];
-    for (const source of snapshot.sources) {
-      const publisher = publishers.find(entry => entry.id === source?.id);
-      if (!publisher) continue;
-      if (source.unavailable) issues.push(publisher.id + '-unavailable');
-      else if (source.failures > 0) issues.push(publisher.id + '-unconfirmed');
-      else if (source.error) issues.push(publisher.id + '-invalid');
-    }
-    return { notices, scan: new Date(scan).toISOString(), issues: issues.join(' ') };
-  } catch {
-    // A cold start or an invalid file must not take the editorial edition offline.
-    return { notices: [] };
+export function readNotices(snapshot: unknown, edition: TravelStory[], now: Date) {
+  const notices = selectNotices(snapshot, edition, now);
+  // Expose only a timestamp and known publisher/status codes, never raw feed errors or URLs.
+  if (!snapshot || typeof snapshot !== 'object' || !('version' in snapshot) || snapshot.version !== 1 ||
+    !('generatedAt' in snapshot) || typeof snapshot.generatedAt !== 'string' ||
+    !('sources' in snapshot) || !Array.isArray(snapshot.sources) || snapshot.sources.length > publishers.length) {
+    return { notices };
   }
+  const scan = Date.parse(snapshot.generatedAt);
+  if (!Number.isFinite(scan) || scan > now.getTime()) return { notices };
+  const issues: string[] = [];
+  for (const source of snapshot.sources) {
+    const publisher = publishers.find(entry => entry.id === source?.id);
+    if (!publisher) continue;
+    if (source.unavailable) issues.push(publisher.id + '-unavailable');
+    else if (source.failures > 0) issues.push(publisher.id + '-unconfirmed');
+    else if (source.error) issues.push(publisher.id + '-invalid');
+  }
+  return { notices, scan: new Date(scan).toISOString(), issues: issues.join(' ') };
 }

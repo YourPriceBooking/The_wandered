@@ -42,8 +42,8 @@ const webPage = {
 export default async function TravelResourcesPage({ searchParams }: {
   searchParams: { stop?: string | string[]; airport?: string | string[]; map?: string | string[] };
 }) {
-  const { stories: travelNews, now } = await readEdition();
-  const { notices, scan, issues } = await readNotices(travelNews, now);
+  const { stories: travelNews, now, snapshot } = await readEdition();
+  const { notices, scan, issues } = readNotices(snapshot, travelNews, now);
   const stories = currentNews(travelNews, now);
   const initialAirport = airportFromQuery(searchParams.airport);
   const guide = mapGuides.find(item => item.id === searchParams.map);

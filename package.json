@@ -6,7 +6,6 @@
     "predev": "node scripts/weather-data.cjs",
     "dev": "next dev",
     "prebuild": "node scripts/weather-data.cjs",
-    "news:refresh": "node scripts/refresh-travel-news.cjs",
     "weather:refresh": "node scripts/weather-data.cjs --refresh",
     "test:weather": "node --test tests/weather-*.test.cjs",
     "build": "next build",
