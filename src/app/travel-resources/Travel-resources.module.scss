@@ -32,40 +32,7 @@
   text-wrap: pretty;
 }
 
-.shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  justify-content: center;
-  margin-top: 20px;
-  a {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    color: #243f33;
-    font-size: 15px;
-    font-weight: 600;
-    padding: 8px 16px;
-    min-height: 44px;
-    border: 1px solid #cbd5ca;
-    border-radius: 9px;
-    svg { color: #a33f17; flex: none; }
-    &:hover { background: #eef2eb; border-color: #243f33; }
-  }
-  @media (max-width: 850px) {
-    gap: 6px;
-    a { font-size: 14px; padding-inline: 9px; gap: 6px; }
-  }
-  @media (max-width: 700px) {
-    a { flex: 1 0 30%; flex-direction: column; gap: 3px; padding-inline: 3px; }
-  }
-  @media (max-width: 375px) {
-    a { font-size: 13px; }
-  }
-}
-
-.breadcrumbs a:focus-visible, .shortcuts a:focus-visible, .faq :focus-visible {
+.breadcrumbs a:focus-visible, .faq :focus-visible {
   outline: 3px solid #aa471c;
   outline-offset: 2px;
 }

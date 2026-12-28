@@ -1,0 +1,73 @@
+.travel-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+  margin-top: 20px;
+  :focus-visible { outline: 3px solid #aa471c; outline-offset: 2px; }
+
+  a, button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    min-height: 44px;
+    color: #243f33;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-wrap: balance;
+    border: 1px solid #cbd5ca;
+    border-radius: 9px;
+  }
+  svg { flex: none; }
+  a svg { color: #a33f17; }
+  a:hover { background: #eef2eb; border-color: #243f33; }
+  button {
+    cursor: pointer;
+    color: white;
+    border-color: #243f33;
+    background: #243f33;
+    &:hover { background: #172f24; }
+    &[aria-disabled="true"] { cursor: default; }
+  }
+
+  @media (display-mode: standalone) { > button { display: none; } }
+  @media (max-width: 1110px) {
+    gap: 6px;
+    > :is(a, button) { font-size: 14px; padding-inline: 9px; gap: 6px; }
+  }
+  @media (max-width: 950px) {
+    > :is(a, button) { flex: 1 0 30%; }
+  }
+  @media (max-width: 700px) {
+    > :is(a, button) { flex-direction: column; gap: 3px; padding-inline: 3px; }
+  }
+  @media (max-width: 375px) {
+    > :is(a, button) { font-size: 13px; }
+  }
+}
+
+.travel-nav dialog {
+  margin: auto;
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  text-align: left;
+  color: #243f33;
+  background: #faf9f5;
+  border: 0;
+  border-radius: 16px;
+  &::backdrop { background: rgba(16, 32, 24, 0.55); }
+  h2 { font: 700 1.45rem/1.2 Georgia, serif; }
+  ol { list-style: decimal; padding-left: 1.25rem; margin: 18px 0; line-height: 1.5; }
+  li + li { margin-top: 10px; }
+  li::marker { color: #a33f17; font-weight: 700; }
+  button { width: 100%; }
+  button + button {
+    margin-top: 8px;
+    color: #243f33;
+    background: transparent;
+    &:hover { background: #eef2eb; }
+  }
+}

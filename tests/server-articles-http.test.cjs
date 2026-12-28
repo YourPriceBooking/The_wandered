@@ -606,6 +606,44 @@ test('guide cards lead to a map with a working city forecast and relevant airpor
   } finally { dom.window.close(); }
 });
 
+test('only Travel Resources advertises the dashboard install and its icons', async () => {
+  const dashboard = '/travel-resources';
+  const { dom } = await page(dashboard + '?airport=JFK&stop=mount-royal');
+  try {
+    const d = dom.window.document;
+    const install = d.querySelector('main header nav button');
+    assert.equal(install.textContent.trim(), 'Add to Home Screen');
+    assert.equal(dom.window.getComputedStyle(install).display, 'none', 'hide the JS action when scripting is off');
+    const links = d.querySelectorAll('link[rel="manifest"]');
+    assert.equal(links.length, 1);
+    const response = await fetch(new URL(links[0].href, base), { redirect: 'error' });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^application\/manifest\+json/);
+    const manifest = await response.json();
+    assert.equal(manifest.id, dashboard);
+    assert.equal(manifest.start_url, dashboard);
+    assert.equal(manifest.scope, dashboard);
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.short_name, d.querySelector('meta[name="apple-mobile-web-app-title"]').content);
+    const apple = d.querySelector('link[rel="apple-touch-icon"]');
+    for (const size of [180, 192, 512]) {
+      const icon = size === 180 ? apple.href : manifest.icons.find(item =>
+        item.sizes === size + 'x' + size && !item.purpose).src;
+      const url = new URL(icon, response.url);
+      assert.equal(url.origin, base);
+      const image = await fetch(url, { redirect: 'error' });
+      assert.equal(image.status, 200);
+      assert.equal(image.headers.get('content-type'), 'image/png');
+      const png = Buffer.from(await image.arrayBuffer());
+      assert.equal(png.readUInt32BE(16), size);
+      assert.equal(png.readUInt32BE(20), size);
+    }
+  } finally { dom.window.close(); }
+  const other = await page('/global-weather');
+  try { assert.equal(other.dom.window.document.querySelector('link[rel="manifest"]'), null); }
+  finally { other.dom.window.close(); }
+});
+
 test('travel shortcuts, named sections and practical answers are usable without JavaScript', async () => {
   const { dom } = await page('/travel-resources');
   try {
