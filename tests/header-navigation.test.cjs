@@ -104,6 +104,7 @@ test('all dashboard shortcuts have standalone destinations without JavaScript', 
   const TravelNavigation = component('src/app/travel-resources/components/TravelNavigation.tsx', {
     '@/utils/resourcePaths': load('src/utils/resourcePaths.ts'),
     './tripSections': component('src/app/travel-resources/components/tripSections.tsx', {}),
+    './AddToHomeScreen': component('src/app/travel-resources/components/AddToHomeScreen.tsx', {}),
   });
   const dom = new JSDOM(renderToStaticMarkup(React.createElement(TravelNavigation)));
   const links = [...dom.window.document.querySelectorAll('nav[aria-label] a[href]')];
@@ -195,5 +196,63 @@ test('menus and search close on Escape, outside press and route changes, restori
     dom.window.close();global.window = saved.window;global.document = saved.document;global.IS_REACT_ACT_ENVIRONMENT = saved.act;
     if (saved.navigator) Object.defineProperty(global, 'navigator', { configurable: true, value: saved.navigator });
     else delete global.navigator;
+  }
+});
+
+test('Travel Resources requests installation only on click and handles cancellation, manual help and standalone mode', async () => {
+  const dom = new JSDOM('<div id="app"></div>', { url: 'https://www.thewandered.com/travel-resources' });
+  const { window } = dom;
+  const { navigator, document } = window;
+  const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
+  global.window = window;
+  global.document = document;
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia = () => ({ matches: false });
+  Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' });
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  const Add = component('src/app/travel-resources/components/AddToHomeScreen.tsx', {}, { window, navigator });
+  const root = require('react-dom/client').createRoot(document.querySelector('#app'));
+  const button = () => document.querySelector('button');
+  const click = (node = button()) => React.act(async () => node.click());
+  let calls = 0;
+  try {
+    await React.act(async () => root.render(React.createElement(Add)));
+    const event = Object.assign(new window.Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: async () => { calls++; },
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    });
+    await React.act(async () => window.dispatchEvent(event));
+    assert.ok(event.defaultPrevented);
+    assert.equal(calls, 0);
+    await click();
+    assert.equal(calls, 1);
+    assert.equal(button().textContent, 'Add to Home Screen');
+    await click();
+    assert.equal(calls, 1, 'a dismissed prompt cannot be reused');
+    assert.match(document.querySelector('dialog[open]').textContent, /Safari.*Share.*Add to Home Screen/);
+    await click(document.querySelector('dialog button'));
+    assert.equal(document.querySelector('dialog[open]'), null);
+
+    let finish;
+    navigator.install = () => new Promise(resolve => { calls++; finish = resolve; });
+    await click();
+    await click();
+    assert.equal(calls, 2, 'do not start a second installation while busy');
+    await React.act(async () => finish());
+    assert.equal(button().textContent, 'Installed');
+    await click();
+    assert.equal(calls, 2);
+
+    navigator.standalone = true;
+    await React.act(async () => root.render(React.createElement(Add, { key: 'standalone' })));
+    assert.equal(button(), null);
+    assert.equal(window.dispatchEvent(new window.Event('beforeinstallprompt', { cancelable: true })), true);
+  } finally {
+    React.act(() => root.unmount());
+    window.close();
+    global.window = previous.window;
+    global.document = previous.document;
+    global.IS_REACT_ACT_ENVIRONMENT = previous.act;
   }
 });

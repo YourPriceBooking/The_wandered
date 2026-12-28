@@ -28,7 +28,16 @@ const page = {
   description: 'Check flight status and airport delays, compare local times and forecasts, measure the distance between cities and explore travel guides on a world map.',
   path: '/travel-resources', image: socialImage('travel-resources', 'Travel tools: flights, weather, news and maps'),
 };
-export const metadata = pageMetadata(page);
+export const metadata = {
+  ...pageMetadata(page),
+  manifest: '/travel-tools/manifest.webmanifest',
+  icons: {
+    icon: '/favicon.ico',
+    shortcut: '/favicon.ico',
+    apple: { url: '/travel-tools/icon-180.png', sizes: '180x180', type: 'image/png' },
+  },
+  appleWebApp: { capable: true, title: 'Travel Tools' },
+};
 
 const places = guideCollection(pageUrl);
 const trail = { ...breadcrumbStructuredData(breadcrumbs), '@id': pageUrl + '#breadcrumbs' };
