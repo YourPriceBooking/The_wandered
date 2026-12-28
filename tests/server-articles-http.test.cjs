@@ -435,6 +435,37 @@ for (const [country, language, updated] of [['usa','en','Updated'],['ukraine','u
 
 const resourcePages = ['/live-flights-map', '/global-weather', '/travel-news', '/explore-world-map', '/travel-guides'];
 
+test('footer offers every section and travel tool once, with localized labels and current location', async () => {
+  const sections = ['/', '/ukraine', '/poland', '/usa', '/singapore', '/australia', '/canada', '/uncharted-planet'];
+  const resources = ['/travel-resources', ...resourcePages];
+  const { getHeaderCopy } = loadTs('src/defaultData/headerNavigation.ts');
+  for (const path of ['/', '/ukraine', '/poland/fixture-known', ...resources, '/travel-news/' + publishedNews[0].id]) {
+    const { dom, response } = await page(path);
+    try {
+      assert.equal(response.status, 200);
+      const footer = dom.window.document.querySelector('body > footer');
+      const copy = getHeaderCopy(path.split('/')[1]);
+      const links = [...footer.querySelectorAll('a')];
+      for (const href of [...sections, ...resources]) {
+        assert.equal(links.filter(link => link.getAttribute('href') === href).length, 1, path + ' → ' + href);
+      }
+      const tools = footer.querySelector(`nav[aria-label="${copy.mobileTools}"]`);
+      assert.equal(tools.lang, copy.lang);
+      const buttons = [...tools.querySelectorAll('a')];
+      assert.deepEqual(buttons.map(a => a.getAttribute('href')), resources);
+      assert.deepEqual(buttons.slice(1).map(a => a.textContent.trim()), [...copy.toolNames]);
+      assert.ok(buttons.every(a => a.querySelector('svg[aria-hidden="true"] path[d]') && !a.target));
+      const current = buttons.filter(a => a.hasAttribute('aria-current'));
+      const newsStory = path.startsWith('/travel-news/');
+      if (resources.includes(path) || newsStory) {
+        assert.equal(current.length, 1);
+        assert.equal(current[0].getAttribute('href'), newsStory ? '/travel-news' : path);
+        assert.equal(current[0].getAttribute('aria-current'), newsStory ? 'location' : 'page');
+      } else assert.equal(current.length, 0);
+    } finally { dom.window.close(); }
+  }
+});
+
 function checkTripTools(d, current) {
   const blocks = d.querySelectorAll('main section[aria-labelledby="plan-trip"]');
   assert.equal(blocks.length, 1);

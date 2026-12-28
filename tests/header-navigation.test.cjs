@@ -30,6 +30,8 @@ function component(file, mocks, globals = {}) {
   } });
   return exports.default;
 }
+sharedRoutes['@/components/ui/NavigationIcon'] = component('src/components/ui/NavigationIcon.tsx', {});
+
 for (const route of ['home', 'ukraine', 'poland', 'usa', 'canada', 'australia', 'singapore', 'uncharted-planet', 'wandered-posts', 'fixture-story', 'poland/fixture-story', 'uncharted-planet/fixture-story', 'ukraine/authors',
   'travel-resources', 'travel-guides', 'live-flights-map', 'global-weather', 'explore-world-map', 'travel-news', 'travel-news/fixture-news']) {
   test(`header exposes the localized mobile menu and desktop navigation: ${route}`, () => {
