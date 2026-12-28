@@ -40,51 +40,6 @@ export const footerLinkData = [
 		],
 	},
 	{
-		title: '',
-		links: [
-			{
-				name: 'Home page',
-				src: '/',
-			},
-			{
-				name: 'Ukraine',
-				src: '/ukraine',
-			},
-			{
-				name: 'Poland',
-				src: '/poland',
-			},
-			{
-				name: 'Singapore',
-				src: '/singapore',
-			},
-			{
-				name: 'Australia',
-				src: '/australia',
-			},
-			{
-				name: 'Canada',
-				src: '/canada',
-			},
-			{
-				name: 'USA',
-				src: '/usa',
-			},
-			{
-				name: 'Travel Resources',
-				src: '/travel-resources',
-			},
-			{
-				name: 'Travel News',
-				src: '/travel-news',
-			},
-			{
-				name: 'Uncharted Planet',
-				src: '/uncharted-planet',
-			},
-		],
-	},
-	{
 		title: 'Social Links',
 		links: [
 			{
@@ -93,29 +48,15 @@ export const footerLinkData = [
 			},
 		],
 	},
-	{
-		title: '',
-		links: [
-			{
-				name: 'Home page',
-				src: '/',
-			},
-			{
-				name: 'Ukraine',
-				src: '/ukraine',
-			},
-			{
-				name: 'Poland',
-				src: '/poland',
-			},
-			{
-				name: 'Travel Resources',
-				src: '/travel-resources',
-			},
-			// {
-			// 	name: 'Uncharted Planet',
-			// 	src: '/uncharted-planet',
-			// },
-		],
-	},
+];
+
+export const footerSections = [
+	{ name: 'Home page', src: '/' },
+	{ name: 'Ukraine', src: '/ukraine' },
+	{ name: 'Poland', src: '/poland' },
+	{ name: 'USA', src: '/usa' },
+	{ name: 'Singapore', src: '/singapore' },
+	{ name: 'Australia', src: '/australia' },
+	{ name: 'Canada', src: '/canada' },
+	{ name: 'Uncharted Planet', src: '/uncharted-planet' },
 ];
