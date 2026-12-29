@@ -3,7 +3,7 @@ const test = require('node:test');
 const sources = require('../src/defaultData/newsPublishers.json');
 const { timely } = require('../src/utils/newsRules.js');
 const load = require('./helpers/load-ts.cjs');
-const { selectNotices } = load('src/services/officialNews.ts', {
+const { selectNotices, readNotices } = load('src/services/officialNews.ts', {
   require(id) {
     if (id === '@/utils/travelNews') return load('src/utils/travelNews.ts');
     if (id.startsWith('@/')) return require('../src/' + id.slice(2));
@@ -45,4 +45,27 @@ test('dated status notices, event headlines and regular news have distinct cutof
     assert.ok(timely(item, last));
     assert.equal(timely(item, expired), false);
   }
+});
+
+test('the 40-publisher registry admits full snapshots and keeps source diagnostics for partial outages', () => {
+  assert.equal(sources.length, 40);
+  for (const key of [s => s.id, s => s.name, s => new URL(s.url).origin]) {
+    assert.equal(new Set(sources.map(key)).size, sources.length);
+  }
+  const items = sources.flatMap(s => Array.from({ length: 5 }, (_, n) => ({
+    ...current, publisher: s.id, title: 'Travel notice ' + s.id + ' ' + n,
+    url: new URL('/fixture/' + s.id + '/' + n, s.url).href,
+  })));
+  const snapshot = {
+    version: 1, generatedAt: now.toISOString(),
+    sources: sources.map(({ id }) => ({ id, unavailable: id === 'faa' })),
+  };
+  for (const count of [101, 200]) {
+    const result = readNotices({ ...snapshot, items: items.slice(0, count) }, travelNews, now);
+    assert.equal(result.scan, snapshot.generatedAt);
+    assert.equal(result.issues, 'faa-unavailable');
+    assert.equal(result.notices.length, count);
+    assert.ok(result.notices.some(n => n.href === items[count - 1].url));
+  }
+  assert.equal(selectNotices({ ...snapshot, items: [...items, current] }, travelNews, now).length, 0);
 });

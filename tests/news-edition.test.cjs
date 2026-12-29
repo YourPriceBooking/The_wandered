@@ -196,3 +196,22 @@ test('a bad row cannot suppress a valid story or introduce non-public fields, UR
   assert.equal(data.stories.at(-1).links[0].href, '/live-flights-map');
   assert.doesNotMatch(JSON.stringify(data), /other\.invalid|private reason|untrusted\.example/);
 });
+
+test('a newly registered publisher reaches the archive and detail page only on its own origin', async () => {
+  const href = 'https://news.delta.com/seasonal-service';
+  const source = { name: 'Delta Air Lines', date: story.source.date, href };
+  const updated = { ...story, source, id: storyId(href) };
+  const read = inventory(async () => [{ story: updated, details }]);
+  const edition = await read(now);
+  assert.equal(edition.complete, true);
+  assert.ok(news.newsArchive(edition.stories, now).some(row => row.id === updated.id));
+  const report = archive.getReport(updated.id, now, edition);
+  assert.equal(report.story.autoPublished, true);
+  assert.equal(report.story.source.href, href);
+  for (const name of ['Unknown airline', 'Alaska Airlines']) {
+    const invalid = { ...updated, source: { ...source, name } };
+    const rejected = await inventory(async () => [{ story: invalid, details }])(now);
+    assert.equal(rejected.complete, false);
+    assert.equal(archive.getReport(updated.id, now, rejected), undefined);
+  }
+});
