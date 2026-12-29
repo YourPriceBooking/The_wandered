@@ -1,7 +1,7 @@
 import { travelNews } from '@/defaultData/travelNews';
 import { placeDetails } from '@/defaultData/travelNewsPlaces';
 import { transportDetails } from '@/defaultData/travelNewsTransport';
-import { archivePath, hasNewsPhoto, newsArchive, newsHref, type TravelStory } from '@/utils/travelNews';
+import { archivePath, hasNewsPhoto, licensedPhoto, newsArchive, newsHref, photoSchema, type TravelStory } from '@/utils/travelNews';
 import { siteUrl } from '@/utils/articleUrl';
 import { publisher } from '@/utils/structuredData';
 
@@ -23,6 +23,9 @@ export const newsDate = (day: string) => new Date(day).toLocaleDateString('en-US
 export function heroImage({ photo }: TravelStory) {
   if (!hasNewsPhoto(photo)) {
     return { url: siteUrl + photo.src, alt: photo.alt, width: 1200, height: 630, type: 'image/png' };
+  }
+  if (licensedPhoto(photo)) {
+    return { url: siteUrl + photo.src, alt: photo.alt, width: photo.width, height: photo.height, type: 'image/webp' };
   }
   const path = photo.src.replace('/travel-news/', '/travel-news/large/').replace(/\.webp$/, '.jpg');
   return { url: siteUrl + path, alt: photo.alt, width: 1200, height: 630, type: 'image/jpeg' };
@@ -60,7 +63,10 @@ export function reportSchema({ story, actions, description, references = [] }: N
   const source = story.source;
   return {
     '@context': 'https://schema.org', '@type': story.format === 'guide' ? 'Article' : 'NewsArticle', '@id': url + '#article',
-    url, headline: story.title, description, ...(hasNewsPhoto(story.photo) && { image: [heroImage(story).url] }),
+    url, headline: story.title, description,
+    ...(hasNewsPhoto(story.photo) && {
+      image: [licensedPhoto(story.photo) ? photoSchema(story.photo, siteUrl) : heroImage(story).url],
+    }),
     articleSection: story.category, inLanguage: 'en', datePublished: story.published,
     author: { '@type': 'Organization', name: 'The Wandered', url: siteUrl + editorialUrl }, publisher,
     isPartOf: { '@type': 'CollectionPage', '@id': archiveUrl },

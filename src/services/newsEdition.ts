@@ -4,7 +4,7 @@ import publishers from '@/defaultData/newsPublishers.json';
 import { travelNews } from '@/defaultData/travelNews';
 import { details, type Details } from '@/utils/newsArchive';
 import { eastern, identity, storyUrl, timely } from '@/utils/newsRules.js';
-import { newsCategories, newsPolicyPath, type TravelStory } from '@/utils/travelNews';
+import { newsCategories, newsPolicyPath, type LicensedPhoto, type TravelStory } from '@/utils/travelNews';
 
 const endpoint = 'https://www.thewandered.com/blog/api/travel-news/public';
 
@@ -21,6 +21,41 @@ function plain(value: unknown, min: number, max: number): value is string {
 
 function date(value: unknown): value is string {
   return typeof value === 'string' && timely({ date: value, title: '' }, value);
+}
+
+const unsafeName = new RegExp(String.raw`[/\\?#<>\p{Cc}\p{Cf}]`, 'u');
+
+function photoText(value: unknown, max: number): value is string {
+  return plain(value, 1, max) && value === value.trim().replace(/\s+/g, ' ') && !/\S+@\S+/.test(value);
+}
+
+const licenses = new Map([
+  ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
+  ['CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'],
+  ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'],
+  ['CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/'],
+  ['CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/'],
+]);
+
+// A malformed photo must not make a valid report disappear. Build a new public
+// object instead of forwarding arbitrary URLs, audit data or storage fields.
+function checkedPhoto(raw: unknown, source: string): LicensedPhoto | undefined {
+  if (!record(raw)) return;
+  const { src, alt, credit, href, title, caption, license, licenseUrl, provider, width, height } = raw;
+  if (typeof src !== 'string' || !/^\/travel-news\/photos\/[0-9a-f]{64}\.webp$/.test(src) ||
+    width !== 1200 || height !== 675 || !photoText(alt, 180) || !photoText(credit, 160) || !photoText(caption, 240) ||
+    !photoText(title, 180) || typeof href !== 'string' || href.length > 1500 ||
+    typeof license !== 'string' || typeof licenseUrl !== 'string' || licenses.get(license) !== licenseUrl) return;
+  if (provider === 'publisher') {
+    if (href !== source) return;
+  } else if (provider === 'commons') {
+    if (!/^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^/?#\\\s]+$/.test(href)) return;
+    try {
+      const name = decodeURIComponent(href.slice(href.indexOf('File:') + 5)).replaceAll('_', ' ');
+      if (unsafeName.test(name) || !photoText(name, 210) || !/\.(?:jpe?g|png|webp)$/i.test(name)) return;
+    } catch { return; }
+  } else return;
+  return { src, alt, credit, href, title, caption, license, licenseUrl, provider, width, height };
 }
 
 // Accept the Blog API's public projection only. Never spread arbitrary response
@@ -52,13 +87,11 @@ function report(value: unknown, today: string): { story: TravelStory; details: D
     body.push({ heading: section.heading, paragraphs: section.paragraphs });
   }
 
-  // New reports use first-party social artwork and a fixed planning link.
-  // The eight historical reports below keep their bespoke photos and links.
   return {
     story: {
       id, title, country, summary, published, through, category, aiDrafted, autoPublished, format,
       source: { name: publisher.name, href: source.href, date: source.date, updated: publisher.id === 'state' },
-      photo: { src: '/social/travel-resources.png', alt: 'The Wandered Travel Resources',
+      photo: checkedPhoto(value.story.photo, source.href) ?? { src: '/social/travel-resources.png', alt: 'The Wandered Travel Resources',
         credit: 'The Wandered', href: newsPolicyPath },
       links: [category === 'Flights'
         ? { kind: 'flights', label: 'Check airports and flights', href: '/live-flights-map' }

@@ -22,6 +22,17 @@ export const newsPolicyPath = '/authors#travel-news-policy';
 export const archivePath = '/travel-news';
 export const newsHref = (id: string) => archivePath + '/' + id;
 
+type Photo = { src: string; alt: string; credit: string; href: string };
+export type LicensedPhoto = Photo & {
+  provider: 'commons' | 'publisher';
+  title: string;
+  caption: string;
+  license: string;
+  licenseUrl: string;
+  width: 1200;
+  height: 675;
+};
+
 export type TravelStory = {
   format: 'news' | 'guide';
   aiDrafted: boolean;
@@ -34,7 +45,7 @@ export type TravelStory = {
   summary: string;
   source: { name: string; href: string; date: string; updated?: boolean };
   through: string;
-  photo: { src: string; alt: string; credit: string; href: string };
+  photo: Photo | LicensedPhoto;
   links: NewsLink[];
 };
 
@@ -44,6 +55,20 @@ export function storyLabel(story: TravelStory) {
 
 // A generic sharing card is not a photograph of the subject.
 export const hasNewsPhoto = (photo: TravelStory['photo']) => photo.src.startsWith('/travel-news/');
+
+export function licensedPhoto(photo: TravelStory['photo']): photo is LicensedPhoto {
+  return 'provider' in photo;
+}
+
+export function photoSchema(photo: LicensedPhoto, pageUrl: string) {
+  const url = new URL(photo.src, pageUrl).href;
+  return {
+    '@type': 'ImageObject', url, contentUrl: url, width: photo.width, height: photo.height,
+    encodingFormat: 'image/webp', name: photo.title, caption: photo.caption,
+    description: photo.alt, isBasedOn: photo.href, license: photo.licenseUrl,
+    creditText: photo.credit + ' · ' + photo.license + ' · Cropped and optimized by The Wandered',
+  };
+}
 
 // Compute once on the server. A reader's time zone cannot change the selection at hydration.
 const easternDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' });
@@ -73,7 +98,7 @@ export function newsSection(stories: TravelStory[], pageUrl: string, notices: Of
     hasPart: stories.map(({ id, title, summary, category, photo, source }) => ({
       '@type': 'CreativeWork', '@id': pageUrl + '#news-' + id,
       url: new URL(newsHref(id), pageUrl).href, name: title, text: summary, genre: category, inLanguage: 'en',
-      ...(hasNewsPhoto(photo) && { image: new URL(photo.src, pageUrl).href }),
+      ...(hasNewsPhoto(photo) && { image: licensedPhoto(photo) ? photoSchema(photo, pageUrl) : new URL(photo.src, pageUrl).href }),
       citation: {
         '@type': 'CreativeWork', url: source.href, publisher: { '@type': 'Organization', name: source.name },
         [source.updated ? 'dateModified' : 'datePublished']: source.date,

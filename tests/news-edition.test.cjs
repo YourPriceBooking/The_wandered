@@ -215,3 +215,71 @@ test('a newly registered publisher reaches the archive and detail page only on i
     assert.equal(archive.getReport(updated.id, now, rejected), undefined);
   }
 });
+
+const approvedPhoto = {
+  provider: 'commons', src: '/travel-news/photos/' + 'ab'.repeat(32) + '.webp',
+  width: 1200, height: 675, title: 'Pittsburgh from above',
+  alt: 'Pittsburgh airport terminal seen from the air', caption: 'An earlier view of the airport terminal.',
+  credit: 'Example photographer', href: 'https://commons.wikimedia.org/wiki/File:Pittsburgh_from_above.jpg',
+  license: 'CC BY-SA 3.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+};
+
+function photoEdition(photo) {
+  return inventory(async () => [{ story: { ...story, photo }, details }])(now);
+}
+
+test('a later photo update preserves the report and uses one licensed hero for sharing, schema and travel tools', async () => {
+  const { pageMetadata } = load('src/utils/seoMetadata.ts');
+  const source = 'https://www.thewandered.com';
+  const before = archive.getReport(story.id, now, await photoEdition(null));
+  for (const photo of [
+    approvedPhoto,
+    { ...approvedPhoto, href: story.source.href, provider: 'publisher', license: 'CC0 1.0',
+      licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+  ]) {
+    const edition = await photoEdition({ ...photo, privateNote: 'Do not publish', originalBytes: 'private' });
+    assert.ok(edition.complete);
+    const report = archive.getReport(story.id, now, edition);
+    assert.equal(report.story.id, before.story.id);
+    assert.equal(report.story.published, before.story.published);
+    assert.deepEqual(structuredClone(report.sections), structuredClone(before.sections));
+    assert.deepEqual({ ...report.story.photo }, photo);
+    const image = archive.heroImage(report.story);
+    assert.deepEqual({ ...image }, { url: source + photo.src, width: 1200, height: 675, type: 'image/webp', alt: photo.alt });
+    const metadata = pageMetadata({ title: story.title, description: report.description, path: news.newsHref(story.id), image });
+    assert.equal(metadata.openGraph.images[0].url, image.url);
+    assert.equal(metadata.twitter.images[0].url, image.url);
+    const [linked] = archive.reportSchema(report).image;
+    assert.equal(linked['@type'], 'ImageObject');
+    assert.equal(linked.contentUrl, image.url);
+    assert.equal(linked.license, photo.licenseUrl);
+    assert.equal(linked.isBasedOn, photo.href);
+    assert.equal(linked.name, photo.title);
+    assert.equal(linked.caption, photo.caption);
+    assert.ok(linked.creditText.includes(photo.credit));
+    assert.match(linked.creditText, /Cropped/);
+    assert.equal(news.newsSection([report.story], source + '/travel-resources').hasPart[0].image.contentUrl, image.url);
+    assert.doesNotMatch(JSON.stringify(report), /privateNote|originalBytes|Do not publish/);
+  }
+});
+
+test('incomplete attribution, spoofed origins and unsafe image paths discard only the photo', async () => {
+  for (const override of [
+    { alt: '' }, { credit: ' ' }, { credit: 'private@example.com' }, { title: undefined }, { caption: '<script>' }, { title: 'x'.repeat(181) },
+    { width: 1199 }, { height: 630 }, { license: 'CC BY-NC 4.0' }, { license: 'CC BY 4.0' },
+    { licenseUrl: approvedPhoto.licenseUrl + '?tracking=1' }, { provider: 'unknown' },
+    { src: 'https://untrusted.example/cover.webp' }, { src: '/travel-news/large/file.jpg' },
+    { src: approvedPhoto.src.replace('.webp', '-768.webp') }, { src: approvedPhoto.src + '?next=secret' },
+    { href: 'https://commons.wikimedia.org@untrusted.example/wiki/File:A.jpg' },
+    { href: 'https://commons.wikimedia.org/wiki/File:%2e%2e%2fA.jpg' },
+    { href: 'https://commons.wikimedia.org/wiki/File:Bad%Z0.png' },
+    { provider: 'publisher', href: story.source.href + 'unapproved' },
+  ]) {
+    const edition = await photoEdition({ ...approvedPhoto, ...override });
+    assert.ok(edition.complete);
+    const report = archive.getReport(story.id, now, edition);
+    assert.equal(report.story.photo.src, story.photo.src);
+    assert.equal(archive.reportSchema(report).image, undefined);
+    assert.equal(archive.heroImage(report.story).type, 'image/png');
+  }
+});
