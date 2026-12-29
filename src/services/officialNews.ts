@@ -4,12 +4,13 @@ import { newsCategories, type OfficialNotice, type TravelStory } from '@/utils/t
 import { eastern, identity, storyUrl, timely } from '@/utils/newsRules.js';
 
 const day = 86400000;
+const maxItems = publishers.length * 5; // Same per-publisher cap as the Express collector.
 
 // The worker and the website can run different releases during a deploy. Validate the
 // snapshot again and always let a hand-written story take precedence over its announcement.
 export function selectNotices(snapshot: unknown, edition: TravelStory[], now = new Date()): OfficialNotice[] {
   if (!snapshot || typeof snapshot !== 'object' || !('version' in snapshot) || snapshot.version !== 1 ||
-    !('items' in snapshot) || !Array.isArray(snapshot.items) || snapshot.items.length > 100) return [];
+    !('items' in snapshot) || !Array.isArray(snapshot.items) || snapshot.items.length > maxItems) return [];
 
   const seen = new Set<string>();
   for (const story of edition) {
