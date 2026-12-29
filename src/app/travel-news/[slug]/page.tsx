@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -10,6 +9,7 @@ import { editorialUrl, getReport, heroImage, newsDate, reportSchema, updatesPath
 import { pageMetadata } from '@/utils/seoMetadata';
 import { ArchiveLink, ReportLink, ResourceLink } from '../NewsLinks';
 import Trail from '../Trail';
+import { CardCredit, CardPhoto, ReportPhoto } from '../NewsPhoto';
 import s from '../News.module.scss';
 
 type Props = { params: { slug: string } };
@@ -34,6 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
   return {
     ...common,
+    robots: { index: true, follow: true, 'max-image-preview': 'large' },
     authors: [{ name: 'The Wandered', url: author }],
     openGraph: {
       ...common.openGraph, type: 'article', authors: [author], publishedTime: story.published, section: story.category,
@@ -72,12 +73,7 @@ export default async function TravelReport({ params }: Props) {
         )}
         <div className={s.columns}>
           <div className={s.copy}>
-            {hasNewsPhoto(photo) && (
-              <figure>
-                <Image unoptimized priority src={new URL(hero.url).pathname} width={hero.width} height={hero.height} alt={hero.alt} />
-                <figcaption>Photo by <a href={photo.href} target="_blank" rel="noopener noreferrer">{photo.credit}</a></figcaption>
-              </figure>
-            )}
+            {hasNewsPhoto(photo) && <ReportPhoto photo={photo} hero={hero} />}
             <p className={s.lead}>{story.summary}</p>
             {sections.map(section => (
               <section key={section.heading}>
@@ -117,11 +113,10 @@ export default async function TravelReport({ params }: Props) {
           {related.map(item => (
             <li key={item.id}>
               <ReportLink story={{ id: item.id, category: item.category }} origin="related">
-                {hasNewsPhoto(item.photo) && (
-                  <Image unoptimized loading="lazy" src={item.photo.src} alt={item.photo.alt} width={640} height={320} />
-                )}
+                {hasNewsPhoto(item.photo) && <CardPhoto photo={item.photo} placement="card" />}
                 <div className={s.kicker}><strong>{storyLabel(item)}</strong><span>{item.archived ? 'Archive' : item.country}</span></div>
                 <h3>{item.title}</h3>
+                <CardCredit photo={item.photo} />
               </ReportLink>
             </li>
           ))}

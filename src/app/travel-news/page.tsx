@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import { cache } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import StructuredData from '@/components/StructuredData/StructuredData';
@@ -11,6 +10,7 @@ import PlanYourTrip from '../travel-resources/components/PlanYourTrip';
 import ArchiveList, { ArchiveFilters } from './ArchiveList';
 import { ReportLink } from './NewsLinks';
 import Trail from './Trail';
+import { CardCredit, CardPhoto } from './NewsPhoto';
 import s from './News.module.scss';
 import a from './Archive.module.scss';
 
@@ -47,7 +47,7 @@ export default async function TravelNewsPage({ searchParams }: Props) {
     <li key={story.id}>
       <ReportLink origin="archive" story={{ id: story.id, category: story.category }}>
         {story.photo && (
-          <Image unoptimized priority={i === 0} src={story.photo.src} alt={story.photo.alt} width={640} height={320} />
+          <CardPhoto photo={story.photo} placement={i < 2 ? 'feature' : i < FIRST_CARDS ? 'thumbnail' : 'card'} priority={i === 0} />
         )}
         <div>
           <div className={s.kicker}>
@@ -60,6 +60,7 @@ export default async function TravelNewsPage({ searchParams }: Props) {
             {story.automatic && ' · Published automatically'}
             {story.archived && ' · From the archive'}
           </div>
+          {story.photo && <CardCredit photo={story.photo} />}
         </div>
       </ReportLink>
     </li>

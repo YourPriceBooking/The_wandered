@@ -20,7 +20,7 @@ export async function readNewsPage(address: NewsAddress, after?: string) {
   const { items, start, remaining } = batch;
   const cards = address.page === 1 ? items.slice(0, PHOTO_CARDS).map((story, i) => ({
     ...row(story), country: story.country,
-    photo: hasNewsPhoto(story.photo) ? { src: story.photo.src, alt: story.photo.alt } : null,
+    photo: hasNewsPhoto(story.photo) ? story.photo : null,
     description: i < 2 ? details[story.id].description : undefined,
   })) : [];
   const rows = items.slice(cards.length).map(row);

@@ -91,7 +91,7 @@
     background: white;
     color: var(--pine);
   }
-  img { display: block; width: 100%; height: auto; aspect-ratio: 2; background: #eef2eb; }
+  img { display: block; width: 100%; height: auto; object-fit: cover; aspect-ratio: 2; background: #eef2eb; }
   h3 { margin: 10px 0 8px; font: bold 21px/1.2 Georgia, serif; text-wrap: pretty; }
   h3 a { text-decoration-color: #bcc9c0; text-decoration-thickness: 1px; }
   h3 a:hover { text-decoration-color: currentColor; }
