@@ -14,6 +14,10 @@ export function ReportLink({ children, story, origin }: Label & { story: Subject
   return <a href={newsHref(story.id)} {...newsNavigation(origin, story)}>{children}</a>;
 }
 
+export function StoryLink({ children, story, href }: Label & { story: Subject; href: string }) {
+  return <a href={href} {...newsLink(story, 'article', href)}>{children}</a>;
+}
+
 export function ResourceLink({ story, link }: { story: Subject; link: NewsLink }) {
   const { kind, href, label } = link;
   const external = kind !== 'guide';

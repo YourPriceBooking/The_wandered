@@ -5,6 +5,7 @@ import publishers from '@/defaultData/newsPublishers.json';
 import { travelNews } from '@/defaultData/travelNews';
 import { details, type Details } from '@/utils/newsArchive';
 import { eastern, identity, storyUrl, timely, words } from '@/utils/newsRules.js';
+import { validateReading } from '@/utils/newsReadingRules.js';
 import { newsTools } from '@/utils/newsTools';
 import { primaryCover } from '@/utils/newsCovers';
 import { newsCategories, newsPolicyPath, type Illustration, type LicensedPhoto, type TravelStory } from '@/utils/travelNews';
@@ -106,6 +107,8 @@ function report(value: unknown, today: string): { story: TravelStory; details: D
     row.publishers.includes(publisher.id) && row.terms.some(group =>
       group.every(term => topicText.includes(' ' + words(term) + ' '))));
   const origin = { name: publisher.name, href: source.href, date: source.date, updated: publisher.id === 'state' };
+  const reading = autoPublished && category !== 'Travel Alerts'
+    ? validateReading(value.details.reading, { country, sections: body }) : undefined;
   return {
     story: {
       id, title, country, summary, published, through, category, aiDrafted, autoPublished, format,
@@ -115,7 +118,7 @@ function report(value: unknown, today: string): { story: TravelStory; details: D
         ? { kind: 'flights', label: 'Check airports and flights', href: '/live-flights-map' }
         : { kind: 'weather', label: 'Check your local forecast', href: '/global-weather' }],
     },
-    details: { description, sections: body,
+    details: { description, sections: body, ...(reading ? { reading } : {}),
       ...(approved ? { references: [{ label: approved.label, href: approved.href }] } : {}) },
   };
 }

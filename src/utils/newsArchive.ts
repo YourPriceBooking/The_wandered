@@ -9,6 +9,7 @@ export type Details = {
   description: string;
   sections: { heading: string; paragraphs: string[] }[];
   references?: { label: string; href: string }[];
+  reading?: { path: string; postId: string; anchor: string; section: number; paragraph: number };
 };
 
 // Only the server reads the full articles. The feed and sitemap use the brief inventory.

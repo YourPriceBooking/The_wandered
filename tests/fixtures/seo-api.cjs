@@ -69,6 +69,14 @@ global.fetch = (input, options) => {
   }
   if (url.origin === 'https://www.thewandered.com' && url.pathname === '/blog/api/post/get-by-url') {
     const articleUrl = new URL(url.searchParams.get('articleUrl'));
+    if (articleUrl.href === 'https://www.thewandered.com/usa/new-york-city-in-a-day-a-free-statue-of-liberty-view') {
+      return Promise.resolve(Response.json({ result: {
+        _id: '6b01b410e75e067d2857903f', country: 'usa', articleUrl: articleUrl.href,
+        publicationDate: '2026-11-21T15:09:04.130Z', heading: 'New York City in a Day: A Free Statue of Liberty View',
+        description: 'Take the Staten Island Ferry to see the Statue of Liberty in New York City.',
+        markup: '<p>The Staten Island Ferry offers a view of the Statue of Liberty from New York Harbor.</p>',
+      } }));
+    }
     if (articleUrl.href === montrealRecord.articleUrl) return Promise.resolve(Response.json({ result: montrealRecord }));
     if (articleUrl.href === nycOld) {
       if (process.env.ARTICLE_FIXTURE_LOG) fs.appendFileSync(process.env.ARTICLE_FIXTURE_LOG, nycOld + '\n');
