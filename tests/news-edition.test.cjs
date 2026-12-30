@@ -30,7 +30,9 @@ function inventory(readPublished, console = global.console, fetcher, env = {}) {
       if (id === 'server-only') return {};
       if (id === 'node:crypto') return require(id);
       if (id === '@/utils/travelNews') return news;
+      if (id === '@/utils/newsTools') return load('src/utils/newsTools.ts');
       if (id === '@/utils/newsCovers') return covers;
+      if (id === '@/defaultData/newsContextReferences.json') return require('../src/defaultData/newsContextReferences.json');
       if (id === '@/defaultData/newsPublishers.json') return require('../src/defaultData/newsPublishers.json');
       if (id === '@/defaultData/travelNews') return { travelNews };
       if (id === '@/utils/newsArchive') return archive;
@@ -197,7 +199,7 @@ test('a bad row cannot suppress a valid story or introduce non-public fields, UR
   const data = await inventory(async () => [...rejected, row])(now);
   assert.equal(data.stories.length, travelNews.length + 1);
   assert.equal(data.complete, false);
-  assert.equal(data.stories.at(-1).links[0].href, '/live-flights-map');
+  assert.equal(data.stories.at(-1).links[0].href, '/live-flights-map?airport=PIT');
   assert.doesNotMatch(JSON.stringify(data), /other\.invalid|private reason|untrusted\.example/);
 });
 
@@ -341,4 +343,27 @@ test('the reviewed Portland photo is pinned to one verified source and takes pre
   }
   const options = covers.coverChoices({ ...item, photo: approvedPhoto });
   assert.deepEqual(Array.from(options, p => p.src), [approvedPhoto.src, '/travel-news/covers/trimet.webp', '/travel-news/covers/rail.webp']);
+});
+
+test('secondary sources require an approved topic, publisher, exact URL and label in both HTML data and schema', async () => {
+  const rows = require('../src/defaultData/newsContextReferences.json');
+  const { href, label } = rows.find(r => r.href.startsWith('https://flypittsburgh.com/'));
+  const match = { ...story, title: 'New flights from Pittsburgh International Airport to Sample Bay' };
+  const read = async (references, candidate = match) => {
+    const edition = await inventory(async () => [{ story: candidate, details: { ...details, references } }])(now);
+    const result = archive.getReport(story.id, now, edition);
+    assert.ok(result);
+    return result;
+  };
+  const approved = await read([{ href, label, privateData: 'omit' }]);
+  assert.deepEqual(structuredClone(approved.references), [{ label, href }]);
+  assert.ok(archive.reportSchema(approved).citation.some(c => c.url === href));
+  for (const refs of [[{ href: href + '?x', label }], [{ href, label: 'Promotion' }], [{ href: 'javascript:alert(1)', label }],
+    [{ href, label }, { href, label }], [null], [rows[0]], 'invalid']) {
+    const result = await read(refs);
+    assert.equal(result.references, undefined);
+    assert.equal(archive.reportSchema(result).citation.length, 1);
+  }
+  assert.equal((await read([{ href, label }], story)).references, undefined);
+  assert.equal((await read([{ href, label }], { ...match, category: 'Travel Alerts' })).references, undefined);
 });

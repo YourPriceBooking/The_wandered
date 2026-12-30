@@ -1,0 +1,17 @@
+[
+  {"label": "Travel Portland — MAX Light Rail", "href": "https://www.travelportland.com/plan/max-light-rail/", "publishers": ["trimet"], "terms": [["TriMet", "MAX"]]},
+  {"label": "Visit Seattle — Vashon without a car", "href": "https://www.visitseattle.org/things-to-do/day-trips/day-trips-without-a-car/", "publishers": ["kingcounty"], "terms": [["Vashon", "Water Taxi"]]},
+  {"label": "Penang Global Tourism — Getting around Penang", "href": "https://www.mypenang.gov.my/abt_png.php?id=WjRiaEVUSWxRdERPNzFRYnlxNEdBdz09", "publishers": ["hyatt", "hilton", "whg"], "terms": [["Hyatt Regency Penang"], ["Penang", "The Light City"], ["Penang", "George Town"]]},
+  {"label": "Pittsburgh International Airport — Ground transportation", "href": "https://flypittsburgh.com/pittsburgh-international-airport/ground-transport/", "publishers": ["pit", "mia", "tpa", "delta", "alaska", "avelo", "frontier", "bna", "reno", "ict", "lufthansa", "schiphol", "msy"], "terms": [["Pittsburgh International Airport"]]},
+  {"label": "Visit Seattle — Travel and transportation", "href": "https://visitseattle.org/explore/sustainable-travel-guide/", "publishers": ["pit", "mia", "tpa", "delta", "alaska", "avelo", "frontier", "bna", "reno", "ict", "lufthansa", "schiphol", "msy"], "terms": [["Seattle-Tacoma International Airport"], ["SEA Airport", "Seattle"]]},
+  {"label": "Amsterdam Airport Schiphol — Rail connections", "href": "https://www.schiphol.nl/en/from-to-schiphol/by-public-transport/train/", "publishers": ["pit", "mia", "tpa", "delta", "alaska", "avelo", "frontier", "bna", "reno", "ict", "lufthansa", "schiphol", "msy"], "terms": [["Amsterdam Airport Schiphol"], ["Schiphol Airport"], ["Amsterdam Schiphol"]]},
+  {"label": "National Park Service — Rocky Mountain directions", "href": "https://www.nps.gov/romo/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Rocky Mountain National Park"]]},
+  {"label": "National Park Service — Grand Canyon directions", "href": "https://www.nps.gov/grca/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Grand Canyon National Park"]]},
+  {"label": "National Park Service — Shenandoah directions", "href": "https://www.nps.gov/shen/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Shenandoah National Park"]]},
+  {"label": "National Park Service — Arches directions", "href": "https://www.nps.gov/arch/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Arches National Park"]]},
+  {"label": "National Park Service — Acadia directions", "href": "https://www.nps.gov/acad/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Acadia National Park"]]},
+  {"label": "National Park Service — Olympic directions", "href": "https://www.nps.gov/olym/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Olympic National Park"]]},
+  {"label": "National Park Service — Yellowstone directions", "href": "https://www.nps.gov/yell/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Yellowstone National Park"]]},
+  {"label": "National Park Service — Mount Rainier directions", "href": "https://www.nps.gov/mora/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Mount Rainier National Park"]]},
+  {"label": "National Park Service — Yosemite directions", "href": "https://www.nps.gov/yose/planyourvisit/directions.htm", "publishers": ["nps", "doi"], "terms": [["Yosemite National Park"]]}
+]
