@@ -1851,6 +1851,34 @@ test('Blog API publication and withdrawal update article, feed, archive and site
     await checkVisibility(false);
     publicEdition.published = [publication];
     await checkVisibility(true);
+    // The existing words become a link only while the public CMS record still matches.
+    const paragraph = 'For views of the Statue of Liberty, take the Staten Island Ferry in New York City.';
+    const reading = { postId: '6b01b410e75e067d2857903f', path: '/usa/new-york-city-in-a-day-a-free-statue-of-liberty-view',
+      anchor: 'Statue of Liberty', section: 0, paragraph: 1 };
+    const body = structuredClone(sections);
+    body[0].paragraphs.push(paragraph);
+    for (const matches of [true, false]) {
+      publication.details = { description, sections: body, reading: { ...reading, postId: matches ? reading.postId : 'a'.repeat(24) } };
+      const { response, dom } = await page(slug);
+      try {
+        assert.equal(response.status, 200);
+        const d = dom.window.document;
+        const paragraphs = [...d.querySelectorAll('article section p')].filter(p => p.textContent === paragraph);
+        assert.equal(paragraphs.length, 1);
+        const target = 'a[href="' + reading.path + '"]';
+        assert.equal(d.querySelectorAll('article ' + target).length, matches ? 1 : 0);
+        if (matches) {
+          const link = paragraphs[0].querySelector(target);
+          assert.equal(link.textContent, reading.anchor);
+          assert.equal(link.hasAttribute('target'), false);
+        } else assert.equal(paragraphs[0].querySelector('a'), null);
+        assert.deepEqual([...d.querySelectorAll('article #sources a')].map(a => a.href), [notice.url]);
+        for (const node of d.querySelectorAll('script[type="application/ld+json"]')) {
+          assert.equal(node.textContent.includes(reading.path), false);
+        }
+      } finally { dom.window.close(); }
+    }
+    publication.details = { description, sections };
     newsStatus = 503;
     // A temporary API failure is not evidence that an article was withdrawn.
     assert.ok((await fetch(base + slug)).status >= 500);

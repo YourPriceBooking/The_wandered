@@ -6,9 +6,15 @@ export function trackNews(event: 'news_view' | 'news_filter' | 'news_show_more' 
 }
 
 // Keep keyboard, modified and middle clicks native. Only editorial values go into events.
-export function newsLink(story: Pick<TravelStory, 'id' | 'category'>, kind: NewsLink['kind'] | 'official', href: string, origin?: 'article') {
+export function newsLink(story: Pick<TravelStory, 'id' | 'category'>, kind: NewsLink['kind'] | 'official' | 'article', href: string, origin?: 'article') {
   function follow(event: React.MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
+    if (kind === 'article') {
+      if (/^[a-z0-9-]+$/.test(story.id) && /^\/(?:[a-z0-9-]+\/)?[a-z0-9-]+$/.test(href)) {
+        sendGAEvent('event', 'news_story_click', { news_path: '/travel-news/' + story.id, article_path: href });
+      }
+      return;
+    }
     const fields = { tool: 'news', ...(origin && { origin }), news_id: story.id, news_category: story.category };
     if (kind === 'source' || kind === 'official') {
       sendGAEvent('event', 'news_source_click', { ...fields, ...(kind === 'official' && { action: 'official' }), provider: new URL(href).hostname });

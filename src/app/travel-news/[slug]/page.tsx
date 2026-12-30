@@ -4,12 +4,13 @@ import type { Metadata } from 'next';
 import StructuredData from '@/components/StructuredData/StructuredData';
 import { siteUrl } from '@/utils/articleUrl';
 import { readEdition } from '@/services/newsEdition';
+import { resolveReading } from '@/services/newsReading';
 import { readingTip } from '@/utils/newsTools';
 import { coverChoices } from '@/utils/newsCovers';
 import { newsHref, newsPolicyPath, storyLabel } from '@/utils/travelNews';
 import { editorialUrl, getReport, heroImage, newsDate, reportSchema, updatesPath } from '@/utils/newsArchive';
 import { pageMetadata } from '@/utils/seoMetadata';
-import { ArchiveLink, ReportLink, ResourceLink } from '../NewsLinks';
+import { ArchiveLink, ReportLink, ResourceLink, StoryLink } from '../NewsLinks';
 import Trail from '../Trail';
 import { CardCredit, CardPhoto, Cover, ReportPhoto } from '../NewsPhoto';
 import s from '../News.module.scss';
@@ -51,6 +52,7 @@ export default async function TravelReport({ params }: Props) {
   const { id, title, category, country, published, source, archived } = story;
   const subject = { id, category };
   const hero = heroImage(story);
+  const reading = await resolveReading(report);
   const tip = readingTip(story, actions, sections);
   const sidebar = actions.filter(link => link !== tip?.link);
   return (
@@ -82,7 +84,11 @@ export default async function TravelReport({ params }: Props) {
             {sections.map((section, index) => (
               <section key={section.heading}>
                 <h2>{section.heading}</h2>
-                {section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+                {section.paragraphs.map((paragraph, i) => (
+                  <p key={i}>{reading?.section === index && reading.paragraph === i
+                    ? <>{reading.before}<StoryLink story={subject} href={reading.path}>{reading.anchor}</StoryLink>{reading.after}</>
+                    : paragraph}</p>
+                ))}
                 {tip?.index === index && (
                   <p>{tip.before}<ResourceLink story={subject} link={tip.link} />{tip.after}</p>
                 )}

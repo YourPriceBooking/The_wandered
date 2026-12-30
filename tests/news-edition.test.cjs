@@ -37,10 +37,38 @@ function inventory(readPublished, console = global.console, fetcher, env = {}) {
       if (id === '@/defaultData/travelNews') return { travelNews };
       if (id === '@/utils/newsArchive') return archive;
       if (id === '@/utils/newsRules.js') return require('../src/utils/newsRules.js');
+      if (id === '@/utils/newsReadingRules.js') return require('../src/utils/newsReadingRules.js');
       throw new Error(id);
     },
   }).readEdition;
 }
+
+test('optional reading stays in active report copy, outside actions, citations and the story brief', async () => {
+  const reading = { postId: '6b01b410e75e067d2857903f', path: '/usa/new-york-city-in-a-day-a-free-statue-of-liberty-view',
+    anchor: 'Statue of Liberty', section: 0, paragraph: 0 };
+  const paragraph = 'In New York City, you can see the Statue of Liberty from the Staten Island Ferry.';
+  const sections = [{ heading: 'Planning the boat trip', paragraphs: [paragraph] }, details.sections[1]];
+  const read = (hint, override = {}) => inventory(async () => [{
+    story: { ...story, ...override }, details: { ...details, sections, reading: hint },
+  }])(now);
+  const edition = await read(reading);
+  const report = archive.getReport(story.id, now, edition);
+  assert.deepEqual({ ...report.reading }, reading);
+  assert.equal(report.sections[0].paragraphs[0], paragraph);
+  assert.ok(!JSON.stringify(report.story).includes(reading.path));
+  assert.ok(!JSON.stringify(archive.reportSchema(report)).includes(reading.path));
+  for (const [hint, override] of [
+    [reading, { autoPublished: false }], [reading, { category: 'Travel Alerts' }],
+    [{ ...reading, path: '//example.org/trip' }], [{ ...reading, anchor: 'unrelated anchor' }],
+    [{ ...reading, section: 9 }], [{ ...reading, postId: 'invalid' }], [null],
+  ]) {
+    const result = await read(hint, override);
+    assert.equal(result.complete, true);
+    const plain = archive.getReport(story.id, now, result);
+    assert.equal(plain.reading, undefined);
+    assert.equal(plain.sections[0].paragraphs[0], paragraph);
+  }
+});
 
 test('the same published edition drives reports, related links, feed and official deduplication until withdrawal', async () => {
   const { selectNotices } = load('src/services/officialNews.ts', {
