@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { archivePath, hasNewsPhoto, newsCategories, newsHref, newsPolicyPath, newsTitle, storyLabel, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
+import { coverChoices } from '@/utils/newsCovers';
+import { archivePath, newsCategories, newsHref, newsPolicyPath, newsTitle, storyLabel, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
 import { newsLink, newsNavigation, trackNews } from '@/utils/trackNews';
-import { CardPhoto, PhotoCredit } from '../../travel-news/NewsPhoto';
+import { CardPhoto, Cover, PhotoCredit } from '../../travel-news/NewsPhoto';
 import shared from '../Travel-resources.module.scss';
 import s from './NewsFeed.module.scss';
 
@@ -19,37 +20,39 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
   return (
     <div className={s.cards}>
       {stories.map(story => {
-        const { id, title, photo, source } = story;
+        const { id, title, source } = story;
         return (
           <article key={id} id={'news-' + id}>
-            {hasNewsPhoto(photo) && <CardPhoto photo={photo} placement="card" />}
-            <div className={s.body}>
-              <div className={s.meta}>
-                <strong>{storyLabel(story)}</strong>
-                <span>{story.country}</span>
-              </div>
-              <h3><a href={newsHref(id)} {...newsNavigation('feed', story)}>{title}</a></h3>
-              <p>{story.summary}</p>
-              <div className={s.links}>
-                {story.links.map(({ href, label, kind }) => (
-                  <a href={href} key={href} {...(kind !== 'guide' && newTab(label))} {...newsLink(story, kind, href)}>
-                    {label}{kind !== 'guide' && <span aria-hidden="true"> ↗︎</span>}
-                  </a>
-                ))}
-              </div>
-              <footer>
-                <div className={s.source}>
-                  <a href={source.href} {...newTab('Source · ' + source.name)} {...newsLink(story, 'source', source.href)}>
-                    {source.name} <span aria-hidden="true">↗︎</span>
-                  </a>
-                  <time dateTime={source.date}>
-                    {source.updated ? 'Source updated ' : 'Source published '}{dateFormat.format(new Date(source.date))}
-                  </time>
+            <Cover choices={coverChoices(story)}>
+              <CardPhoto placement="card" />
+              <div className={s.body}>
+                <div className={s.meta}>
+                  <strong>{storyLabel(story)}</strong>
+                  <span>{story.country}</span>
                 </div>
-                {hasNewsPhoto(photo) && <PhotoCredit photo={photo} />}
-                {story.autoPublished && <a href={newsPolicyPath}>Drafted with AI · Published automatically</a>}
-              </footer>
-            </div>
+                <h3><a href={newsHref(id)} {...newsNavigation('feed', story)}>{title}</a></h3>
+                <p>{story.summary}</p>
+                <div className={s.links}>
+                  {story.links.map(({ href, label, kind }) => (
+                    <a href={href} key={href} {...(kind !== 'guide' && newTab(label))} {...newsLink(story, kind, href)}>
+                      {label}{kind !== 'guide' && <span aria-hidden="true"> ↗︎</span>}
+                    </a>
+                  ))}
+                </div>
+                <footer>
+                  <div className={s.source}>
+                    <a href={source.href} {...newTab('Source · ' + source.name)} {...newsLink(story, 'source', source.href)}>
+                      {source.name} <span aria-hidden="true">↗︎</span>
+                    </a>
+                    <time dateTime={source.date}>
+                      {source.updated ? 'Source updated ' : 'Source published '}{dateFormat.format(new Date(source.date))}
+                    </time>
+                  </div>
+                  <PhotoCredit />
+                  {story.autoPublished && <a href={newsPolicyPath}>Drafted with AI · Published automatically</a>}
+                </footer>
+              </div>
+            </Cover>
           </article>
         );
       })}

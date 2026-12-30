@@ -4,7 +4,8 @@ import publishers from '@/defaultData/newsPublishers.json';
 import { travelNews } from '@/defaultData/travelNews';
 import { details, type Details } from '@/utils/newsArchive';
 import { eastern, identity, storyUrl, timely } from '@/utils/newsRules.js';
-import { newsCategories, newsPolicyPath, type LicensedPhoto, type TravelStory } from '@/utils/travelNews';
+import { primaryCover } from '@/utils/newsCovers';
+import { newsCategories, newsPolicyPath, type Illustration, type LicensedPhoto, type TravelStory } from '@/utils/travelNews';
 
 const endpoint = 'https://www.thewandered.com/blog/api/travel-news/public';
 
@@ -39,12 +40,17 @@ const licenses = new Map([
 
 // A malformed photo must not make a valid report disappear. Build a new public
 // object instead of forwarding arbitrary URLs, audit data or storage fields.
-function checkedPhoto(raw: unknown, source: string): LicensedPhoto | undefined {
+function checkedCover(raw: unknown, source: string): LicensedPhoto | Illustration | undefined {
   if (!record(raw)) return;
   const { src, alt, credit, href, title, caption, license, licenseUrl, provider, width, height } = raw;
   if (typeof src !== 'string' || !/^\/travel-news\/photos\/[0-9a-f]{64}\.webp$/.test(src) ||
-    width !== 1200 || height !== 675 || !photoText(alt, 180) || !photoText(credit, 160) || !photoText(caption, 240) ||
-    !photoText(title, 180) || typeof href !== 'string' || href.length > 1500 ||
+    width !== 1200 || height !== 675 || !photoText(alt, 180) || !photoText(caption, 240)) return;
+  if (provider === 'illustration') {
+    if (credit !== 'The Wandered' || href !== newsPolicyPath || 'license' in raw || 'licenseUrl' in raw || 'title' in raw) return;
+    return { provider, src, width, height, caption, credit, href,
+      alt: /^AI illustration\b/i.test(alt) ? alt : 'AI illustration. ' + alt };
+  }
+  if (!photoText(credit, 160) || !photoText(title, 180) || typeof href !== 'string' || href.length > 1500 ||
     typeof license !== 'string' || typeof licenseUrl !== 'string' || licenses.get(license) !== licenseUrl) return;
   if (provider === 'publisher') {
     if (href !== source) return;
@@ -87,12 +93,12 @@ function report(value: unknown, today: string): { story: TravelStory; details: D
     body.push({ heading: section.heading, paragraphs: section.paragraphs });
   }
 
+  const origin = { name: publisher.name, href: source.href, date: source.date, updated: publisher.id === 'state' };
   return {
     story: {
       id, title, country, summary, published, through, category, aiDrafted, autoPublished, format,
-      source: { name: publisher.name, href: source.href, date: source.date, updated: publisher.id === 'state' },
-      photo: checkedPhoto(value.story.photo, source.href) ?? { src: '/social/travel-resources.png', alt: 'The Wandered Travel Resources',
-        credit: 'The Wandered', href: newsPolicyPath },
+      source: origin,
+      photo: primaryCover({ id, title, summary, category, source: origin }, checkedCover(value.story.photo, source.href)),
       links: [category === 'Flights'
         ? { kind: 'flights', label: 'Check airports and flights', href: '/live-flights-map' }
         : { kind: 'weather', label: 'Check your local forecast', href: '/global-weather' }],

@@ -4,12 +4,13 @@ import type { Metadata } from 'next';
 import StructuredData from '@/components/StructuredData/StructuredData';
 import { siteUrl } from '@/utils/articleUrl';
 import { readEdition } from '@/services/newsEdition';
-import { hasNewsPhoto, newsHref, newsPolicyPath, storyLabel } from '@/utils/travelNews';
+import { coverChoices } from '@/utils/newsCovers';
+import { newsHref, newsPolicyPath, storyLabel } from '@/utils/travelNews';
 import { editorialUrl, getReport, heroImage, newsDate, reportSchema, updatesPath } from '@/utils/newsArchive';
 import { pageMetadata } from '@/utils/seoMetadata';
 import { ArchiveLink, ReportLink, ResourceLink } from '../NewsLinks';
 import Trail from '../Trail';
-import { CardCredit, CardPhoto, ReportPhoto } from '../NewsPhoto';
+import { CardCredit, CardPhoto, Cover, ReportPhoto } from '../NewsPhoto';
 import s from '../News.module.scss';
 
 type Props = { params: { slug: string } };
@@ -46,7 +47,7 @@ export default async function TravelReport({ params }: Props) {
   const report = await readReport(params.slug);
   if (!report) notFound();
   const { story, actions, sections, references, related } = report;
-  const { id, title, category, country, published, photo, source, archived } = story;
+  const { id, title, category, country, published, source, archived } = story;
   const subject = { id, category };
   const hero = heroImage(story);
   return (
@@ -73,7 +74,7 @@ export default async function TravelReport({ params }: Props) {
         )}
         <div className={s.columns}>
           <div className={s.copy}>
-            {hasNewsPhoto(photo) && <ReportPhoto photo={photo} hero={hero} />}
+            <Cover choices={coverChoices(story)}><ReportPhoto hero={hero} /></Cover>
             <p className={s.lead}>{story.summary}</p>
             {sections.map(section => (
               <section key={section.heading}>
@@ -112,12 +113,14 @@ export default async function TravelReport({ params }: Props) {
         <ul>
           {related.map(item => (
             <li key={item.id}>
-              <ReportLink story={{ id: item.id, category: item.category }} origin="related">
-                {hasNewsPhoto(item.photo) && <CardPhoto photo={item.photo} placement="card" />}
-                <div className={s.kicker}><strong>{storyLabel(item)}</strong><span>{item.archived ? 'Archive' : item.country}</span></div>
-                <h3>{item.title}</h3>
-                <CardCredit photo={item.photo} />
-              </ReportLink>
+              <Cover choices={coverChoices(item)}>
+                <ReportLink story={{ id: item.id, category: item.category }} origin="related">
+                  <CardPhoto placement="card" />
+                  <div className={s.kicker}><strong>{storyLabel(item)}</strong><span>{item.archived ? 'Archive' : item.country}</span></div>
+                  <h3>{item.title}</h3>
+                  <CardCredit />
+                </ReportLink>
+              </Cover>
             </li>
           ))}
         </ul>

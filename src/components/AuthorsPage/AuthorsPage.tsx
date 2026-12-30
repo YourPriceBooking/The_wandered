@@ -72,6 +72,7 @@ export default async function AuthorsPage({ language = 'en' }: { language?: Auth
             <p>{editorial.dates} {editorial.sources}</p>
             <h3 id="travel-news-policy">{policy.title}</h3>
             <p>{policy.reporting}</p>
+            <p>{policy.covers}</p>
             <p>{policy.updates}</p>
             <p>{editorial.contact} <a href="https://www.yourpricebooking.com/support" target="_blank" rel="noopener noreferrer">{editorial.help}<span aria-hidden="true">&nbsp;↗︎</span></a></p>
           </section>

@@ -23,14 +23,17 @@ export const archivePath = '/travel-news';
 export const newsHref = (id: string) => archivePath + '/' + id;
 
 type Photo = { src: string; alt: string; credit: string; href: string };
-export type LicensedPhoto = Photo & {
-  provider: 'commons' | 'publisher';
-  title: string;
+type Cover = Photo & {
   caption: string;
-  license: string;
-  licenseUrl: string;
   width: 1200;
   height: 675;
+};
+export type Illustration = Cover & { provider: 'illustration' };
+export type LicensedPhoto = Cover & {
+  provider: 'commons' | 'publisher';
+  title: string;
+  license: string;
+  licenseUrl: string;
 };
 
 export type TravelStory = {
@@ -45,7 +48,7 @@ export type TravelStory = {
   summary: string;
   source: { name: string; href: string; date: string; updated?: boolean };
   through: string;
-  photo: Photo | LicensedPhoto;
+  photo: Photo | LicensedPhoto | Illustration;
   links: NewsLink[];
 };
 
@@ -56,16 +59,25 @@ export function storyLabel(story: TravelStory) {
 // A generic sharing card is not a photograph of the subject.
 export const hasNewsPhoto = (photo: TravelStory['photo']) => photo.src.startsWith('/travel-news/');
 
-export function licensedPhoto(photo: TravelStory['photo']): photo is LicensedPhoto {
+export function newsCover(photo: TravelStory['photo']): photo is LicensedPhoto | Illustration {
   return 'provider' in photo;
 }
 
-export function photoSchema(photo: LicensedPhoto, pageUrl: string) {
+export function licensedPhoto(photo: TravelStory['photo']): photo is LicensedPhoto {
+  return newsCover(photo) && photo.provider !== 'illustration';
+}
+
+export const illustrationCredit = 'AI illustration · The Wandered';
+
+export function photoSchema(photo: LicensedPhoto | Illustration, pageUrl: string) {
   const url = new URL(photo.src, pageUrl).href;
-  return {
+  const image = {
     '@type': 'ImageObject', url, contentUrl: url, width: photo.width, height: photo.height,
-    encodingFormat: 'image/webp', name: photo.title, caption: photo.caption,
-    description: photo.alt, isBasedOn: photo.href, license: photo.licenseUrl,
+    encodingFormat: 'image/webp', caption: photo.caption, description: photo.alt,
+  };
+  if (photo.provider === 'illustration') return { ...image, creditText: illustrationCredit };
+  return {
+    ...image, name: photo.title, isBasedOn: photo.href, license: photo.licenseUrl,
     creditText: photo.credit + ' · ' + photo.license + ' · Cropped and optimized by The Wandered',
   };
 }
@@ -98,7 +110,7 @@ export function newsSection(stories: TravelStory[], pageUrl: string, notices: Of
     hasPart: stories.map(({ id, title, summary, category, photo, source }) => ({
       '@type': 'CreativeWork', '@id': pageUrl + '#news-' + id,
       url: new URL(newsHref(id), pageUrl).href, name: title, text: summary, genre: category, inLanguage: 'en',
-      ...(hasNewsPhoto(photo) && { image: licensedPhoto(photo) ? photoSchema(photo, pageUrl) : new URL(photo.src, pageUrl).href }),
+      ...(hasNewsPhoto(photo) && { image: newsCover(photo) ? photoSchema(photo, pageUrl) : new URL(photo.src, pageUrl).href }),
       citation: {
         '@type': 'CreativeWork', url: source.href, publisher: { '@type': 'Organization', name: source.name },
         [source.updated ? 'dateModified' : 'datePublished']: source.date,
