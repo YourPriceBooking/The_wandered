@@ -39,11 +39,29 @@ const stops: Stop[] = [
   { country: 'Canada', name: 'Montréal', id: '6077243', match: /\bMontr[eé]al\b/i, guide: 'montreal' },
   { country: 'Australia', name: 'Uluṟu', id: 'uluru', match: /\bUlu[rṟ]u\b/i, guide: 'uluru' },
   { country: 'Australia', name: 'Cape Tribulation', id: 'daintree', match: /\b(?:Cape Tribulation|Daintree)\b/i, guide: 'daintree' },
-  { country: 'Singapore', name: 'Singapore', id: '1880252', match: /\bSingapore\b(?! Airlines)/i, guide: 'singapore' },
+  { country: 'Singapore', name: 'Singapore', id: '1880252', match: /\b(?:Singapore(?! Airlines)|Changi|Sentosa|Marina Bay)\b/i, guide: 'singapore' },
+  { country: 'Malaysia', name: 'Kuala Lumpur', id: '1735161', match: /\bKuala Lumpur\b/i },
+  { country: 'Malaysia', name: 'Johor Bahru', id: '1732752', match: /\bJohor Bahru\b/i },
+  { country: 'Malaysia', name: 'Kota Kinabalu', id: '1733432', match: /\bKota Kinabalu\b/i },
+  { country: 'Malaysia', name: 'Kuching', id: '1735634', match: /\bKuching\b/i },
+  { country: 'Malaysia', name: 'Kuah, Langkawi', id: '1222396', match: /\b(?:Langkawi|Kuah)\b/i },
+  { country: 'Indonesia', name: 'Jakarta', id: '1642911', match: /\bJakarta\b/i },
+  { country: 'Indonesia', name: 'Denpasar', id: '1645528', match: /\bDenpasar\b/i },
+  { country: 'Thailand', name: 'Bangkok', id: '1609350', match: /\bBangkok\b/i },
+  { country: 'Thailand', name: 'Chiang Mai', id: '1153671', match: /\bChiang Mai\b/i },
+  { country: 'Thailand', name: 'Phuket', id: '1151254', match: /\bPhuket\b/i },
+  { country: 'Japan', name: 'Kyoto', id: '1857910', match: /\bKyoto\b/i },
+  { country: 'Hong Kong', name: 'Hong Kong', id: '1819729', match: /\bHong Kong\b/i },
+  { country: 'United Arab Emirates', name: 'Dubai', id: '292223', match: /\bDubai\b/i },
+  { country: 'Australia', name: 'Brisbane', id: '2174003', match: /\bBrisbane\b/i },
+  { country: 'Canada', name: 'Toronto', id: '6167865', match: /\bToronto\b/i },
+  { country: 'Belgium', name: 'Brussels', id: '2800866', match: /\bBrussels(?! Airlines)\b/i },
+  { country: 'Switzerland', name: 'Zürich', id: '2657896', match: /\bZ[uü]rich\b/i },
   { country: 'Netherlands', name: 'Amsterdam', id: '2759794', match: /\b(?:Amsterdam|Schiphol)\b/i },
 ];
 
 const airportPublishers = new Map(Object.entries({
+  sgchangi: 'SIN', hkia: 'HKG', bne: 'BNE',
   pit: 'PIT', mia: 'MIA', tpa: 'TPA', bna: 'BNA', reno: 'RNO', ict: 'ICT', msy: 'MSY', schiphol: 'AMS',
 }));
 
@@ -53,6 +71,15 @@ function flightLinks(text: string, publisher: string): NewsLink[] {
   const codes = new Set<string>();
   const origin = airportPublishers.get(publisher);
   if (origin) codes.add(origin);
+  // A city or the airline's country alone does not identify a specific airport.
+  if (/\b(?:Singapore )?Changi Airport\b/i.test(text)) codes.add('SIN');
+  if (/\bKuala Lumpur International Airport\b/i.test(text)) codes.add('KUL');
+  if (/\bSuvarnabhumi Airport\b/i.test(text)) codes.add('BKK');
+  if (/\bDon Mueang International Airport\b/i.test(text)) codes.add('DMK');
+  if (/\bDubai International Airport\b/i.test(text)) codes.add('DXB');
+  if (/\bHong Kong International Airport\b/i.test(text)) codes.add('HKG');
+  const explicit = text.matchAll(/\((BNE|KUL|CGK|DPS|HKT|BKK|DMK|CNX|JHB|LGK|KIX|HKG|BRU|ZRH|DXB|DWC|YYZ)\)/g);
+  for (const match of Array.from(explicit)) codes.add(match[1]);
   const tokens = text.matchAll(/(?:^|[\s(–—-])(JFK|LGA|EWR|ORD|MDW|LAX|SEA|SFO|PDX|PIT|MIA|TPA|BNA|RNO|ICT|MSY|AMS|LHR|CDG|YUL|SIN|PEN)\b/g);
   for (const match of Array.from(tokens)) {
     const code = match[1];
@@ -66,8 +93,11 @@ function flightLinks(text: string, publisher: string): NewsLink[] {
 
 export function newsTools({ title, summary, country, category }: Brief, publisher: string): NewsLink[] {
   const region = /^(?:United States(?: of America)?|U\.?S\.?(?:A\.?)?)$/i.test(country) ? 'US' : country;
-  const places = stops.filter(stop => stop.country === region && (!stop.publisher || stop.publisher === publisher));
-  const stop = places.find(place => place.match.test(title)) ?? places.find(place => place.match.test(summary));
+  const area = /^U\.?A\.?E\.?$/i.test(region) ? 'United Arab Emirates' : region;
+  const places = stops.filter(stop => stop.country === area && (!stop.publisher || stop.publisher === publisher));
+  const stop = places.find(place => place.match.test(title)) ?? places.find(place => place.match.test(summary)) ??
+    (area === 'Singapore' && ['sgstb', 'sgchangi', 'sglta', 'sgsbs', 'sgsmrt', 'sgcaas'].includes(publisher)
+      ? places.find(place => place.id === '1880252') : undefined);
   const text = title + ' ' + summary;
   const links: NewsLink[] = [];
   if (category === 'Flights') {

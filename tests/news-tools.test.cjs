@@ -72,3 +72,28 @@ test('specific guide URLs come from the existing editorial registry with a match
   }
   assert.ok(!links('Singapore hotel opening', 'Destinations', 'hyatt', 'Singapore').some(link => link.kind === 'guide'));
 });
+
+test('Southeast Asian news picks a confirmed local city or airport and never guesses from an airline alone', () => {
+  for (const [city, country, id] of [
+    ['Kuala Lumpur', 'Malaysia', '1735161'], ['Johor Bahru', 'Malaysia', '1732752'],
+    ['Jakarta', 'Indonesia', '1642911'], ['Denpasar', 'Indonesia', '1645528'],
+    ['Bangkok', 'Thailand', '1609350'], ['Phuket', 'Thailand', '1151254'],
+    ['Kyoto', 'Japan', '1857910'], ['Dubai', 'UAE', '292223'], ['Toronto', 'Canada', '6167865'],
+  ]) {
+    const result = links('New visitor services in ' + city, 'Destinations', 'airasia', country);
+    assert.ok(result.some(l => l.href === '/global-weather?stop=' + id));
+    assert.ok(result.some(l => l.href === '/explore-world-map?stop=' + id));
+  }
+  for (const id of ['sgstb', 'sglta', 'sgsbs', 'sgsmrt', 'sgcaas', 'sgchangi']) {
+    const list = links('Late trains on the Downtown Line', 'Destinations', id, 'Singapore');
+    assert.ok(list.some(l => l.href === '/global-weather?stop=1880252'));
+  }
+  for (const [issuer, code] of [['sgchangi','SIN'],['hkia','HKG'],['bne','BNE']]) {
+    assert.ok(airports.some(a => a.code === code));
+    assert.equal(links('Terminal update', 'Flights', issuer)[0].href, '/live-flights-map?airport=' + code);
+  }
+  assert.equal(links('New routes to Bangkok', 'Flights', 'airasia', 'Thailand')[0].href, '/live-flights-map');
+  assert.equal(links('New service to Suvarnabhumi Airport', 'Flights', 'airasia', 'Thailand')[0].href, '/live-flights-map?airport=BKK');
+  assert.equal(links('New route to Bali (DPS)', 'Flights', 'airasia', 'Indonesia')[0].href, '/live-flights-map?airport=DPS');
+  assert.equal(links('Singapore Airlines adds Bangkok flights', 'Flights', 'airasia', 'Thailand').some(l => l.href.includes('1880252')), false);
+});
