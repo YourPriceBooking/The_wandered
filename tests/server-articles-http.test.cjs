@@ -1828,8 +1828,15 @@ test('Blog API publication and withdrawal update article, feed, archive and site
         assert.match(image.alt, /^AI illustration/);
         assert.match(d.querySelector('article figcaption').textContent, /AI illustration · The Wandered/);
         assert.equal(d.querySelector('meta[property="og:image"]').content, newsHome + '/covers/flight.webp');
+        // A known airport now takes the reader directly to that airport.
+        const target = 'a[href="/live-flights-map?airport=PIT"]';
+        const inline = d.querySelector('article section p ' + target);
+        assert.match(inline.textContent, /^PIT flight status/);
+        assert.equal(d.querySelectorAll('article ' + target).length, 1);
+        assert.ok(d.querySelector('article aside a[href="/global-weather?stop=5206379"]'));
+        assert.ok(d.querySelector('article aside a[href="/explore-world-map?stop=5206379"]'));
+        assert.equal(d.querySelector('article #sources a').href, notice.url);
       } finally { cover.window.close(); }
-      assert.match(html, /href="\/live-flights-map"[^>]*>Check airports and flights/);
     }
     for (const route of ['/travel-news', '/travel-news?category=flights', '/travel-resources', '/sitemap.xml']) {
       const count = newsRequests;
