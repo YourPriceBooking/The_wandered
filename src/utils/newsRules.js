@@ -10,8 +10,24 @@ function words(value) {
     .replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+// SMRT publishes U+2019 in service announcement slugs. Validate the raw
+// spelling before URL parsing could collapse dot segments or backslashes.
+// Normalize just that character, so every card, citation and ID uses one URL.
+const smrtPath = '/news-publications/newsroom/service-announcements/';
+const smrtBase = 'https://www.smrt.com.sg' + smrtPath;
+function smrtStoryUrl(value) {
+  const path = value.split(/[?#]/, 1)[0];
+  const raw = path.startsWith(smrtBase) ? path.slice(smrtBase.length)
+    : path.startsWith(smrtPath) ? path.slice(smrtPath.length) : path;
+  const slug = raw.replace(/’|%e2%80%99/gi, '%E2%80%99');
+  if (smrtPath.length + slug.length > 450 ||
+    !/^(?:[a-z0-9_-]|(?<=[a-z0-9])%E2%80%99(?=[a-z0-9]))+\/$/i.test(slug)) return null;
+  return smrtBase + slug;
+}
+
 function storyUrl(source, value) {
   if (!clean(value)) return null;
+  if (source.id === 'sgsmrt') return source.url === smrtBase ? smrtStoryUrl(value) : null;
   try {
     const url = new URL(value, source.url);
     if (url.origin !== new URL(source.url).origin || url.username || url.password ||

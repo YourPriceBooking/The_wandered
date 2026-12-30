@@ -54,7 +54,7 @@ test('the 60-publisher registry admits full snapshots and keeps source diagnosti
   }
   const items = sources.flatMap(s => Array.from({ length: 5 }, (_, n) => ({
     ...current, publisher: s.id, title: 'Travel notice ' + s.id + ' ' + n,
-    url: new URL('/fixture/' + s.id + '/' + n, s.url).href,
+    url: new URL('fixture-' + s.id + '-' + n + '/', s.url).href,
   })));
   const snapshot = {
     version: 1, generatedAt: now.toISOString(),
@@ -68,4 +68,27 @@ test('the 60-publisher registry admits full snapshots and keeps source diagnosti
     assert.ok(result.notices.some(n => n.href === items[count - 1].url));
   }
   assert.equal(selectNotices({ ...snapshot, items: [...items, current] }, travelNews, now).length, 0);
+});
+
+test('SMRT notices accept the exact encoded apostrophe, preserve the canonical ID and still expire', () => {
+  const { storyUrl } = require('../src/utils/newsRules.js');
+  const smrt = sources.find(s => s.id === 'sgsmrt');
+  const url = 'https://www.smrt.com.sg/news-publications/newsroom/service-announcements/last-bus-train-timings-extension-for-christmas-eve-and-new-year%E2%80%99s-eve-2026/';
+  const at = new Date('2026-12-11T16:00:00Z');
+  const item = { title: 'Last Bus & Train Timings Extension for Christmas Eve and New Year’s Eve 2026',
+    checkedAt: at.toISOString(), date: '2026-12-11', publisher: smrt.id, category: 'Destinations', url };
+  const select = items => selectNotices({ version: 1, items }, [], at);
+  assert.equal(storyUrl(smrt, url.replace('%E2%80%99', '’')), url);
+  assert.equal(storyUrl(smrt, url.replace('%E2', '%e2')), url);
+  assert.equal(storyUrl(pit, '/new-year%E2%80%99s/'), null);
+  const notices = select([item, item]);
+  assert.deepEqual(Array.from(notices, n => [n.id, n.href]), [['sgsmrt-32a20285b6ef', url]]);
+  for (const wrong of [url.replace('www.', 'user@www.'), url.replace('.sg/', '.sg.example/'),
+    url.replace('service-announcements', 'other'), url.replace('https:', 'http:'),
+    url.replace('last-bus', 'bad/%2e%2e/last-bus'), url + '?campaign=test',
+    ...['%2F','%5c','%00','%E2%80','%25E2%2580%2599','%E2%80%98','%e2%80%99','’'].map(c => url.replace('%E2%80%99', c))]) {
+    assert.equal(select([{ ...item, url: wrong }]).length, 0, wrong);
+  }
+  assert.equal(select([{ ...item, publisher: 'sgsbs' }]).length, 0);
+  assert.equal(select([{ ...item, date: '2026-11-01' }]).length, 0);
 });
