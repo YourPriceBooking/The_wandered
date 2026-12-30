@@ -19,10 +19,16 @@ jobs:
 
     steps:
       - name: 🚀 Telegram START
+        continue-on-error: true
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          curl -s -X POST https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage \
-          -d chat_id=${{ secrets.TELEGRAM_CHAT_ID }} \
-          -d text="🚀 The_wandered deploy STARTED"
+          curl --silent --fail --output /dev/null --connect-timeout 5 --max-time 10 \
+            --data-urlencode "chat_id=$CHAT_ID" \
+            --data-urlencode "text=🚀 The_wandered deploy STARTED" \
+            "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            || echo "::warning::Telegram START notification failed"
 
       - name: 🚀 Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
@@ -110,14 +116,26 @@ jobs:
 
       - name: ✅ Telegram SUCCESS
         if: success()
+        continue-on-error: true
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          curl -s -X POST https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage \
-          -d chat_id=${{ secrets.TELEGRAM_CHAT_ID }} \
-          -d text="✅ The_wandered deploy SUCCESS"
+          curl --silent --fail --output /dev/null --connect-timeout 5 --max-time 10 \
+            --data-urlencode "chat_id=$CHAT_ID" \
+            --data-urlencode "text=✅ The_wandered deploy SUCCESS" \
+            "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            || echo "::warning::Telegram SUCCESS notification failed"
 
       - name: ❌ Telegram FAIL
         if: failure()
+        continue-on-error: true
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          curl -s -X POST https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage \
-          -d chat_id=${{ secrets.TELEGRAM_CHAT_ID }} \
-          -d text="❌ The_wandered deploy FAILED"
+          curl --silent --fail --output /dev/null --connect-timeout 5 --max-time 10 \
+            --data-urlencode "chat_id=$CHAT_ID" \
+            --data-urlencode "text=❌ The_wandered deploy FAILED" \
+            "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            || echo "::warning::Telegram FAIL notification failed"
