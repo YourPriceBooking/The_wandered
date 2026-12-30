@@ -372,7 +372,7 @@ test('all newly verified regional publishers can reach the public archive but a 
   const publishers = require('../src/defaultData/newsPublishers.json').filter(p => p.country);
   assert.equal(publishers.length, 20);
   const records = publishers.map((p, i) => {
-    const href = new URL('/public-news-' + p.id + '/', p.url).href;
+    const href = new URL('public-news-' + p.id + '/', p.url).href;
     return { story: { ...story, id: storyId(href), title: 'Visitor transport changes for route ' + i,
       country: p.country, source: { ...story.source, name: p.name, href } }, details };
   });
@@ -386,4 +386,24 @@ test('all newly verified regional publishers can reach the public archive but a 
   bad.story.source.name = records[1].story.source.name;
   const rejected = await inventory(async () => [bad])(now);
   assert.equal(archive.getReport(bad.story.id, now, rejected), undefined);
+});
+
+test('SMRT publication keeps its encoded source and citation only with the matching URL hash and publisher', async () => {
+  const href = 'https://www.smrt.com.sg/news-publications/newsroom/service-announcements/last-bus-train-timings-extension-for-christmas-eve-and-new-year%E2%80%99s-eve-2026/';
+  const id = 'last-bus-train-timings-extension-for-christmas-eve-and-new-years-32a20285b6';
+  const at = new Date('2026-12-11T16:00:00Z');
+  const source = { name: 'SMRT Singapore', date: '2026-12-11', href };
+  const valid = { ...story, id, title: 'Singapore extends Christmas Eve and New Year’s Eve services',
+    category: 'Destinations', country: 'Singapore', published: source.date, through: '2026-12-12', source };
+  const read = candidate => inventory(async () => [{ story: candidate, details }])(at);
+  const report = archive.getReport(id, at, await read(valid));
+  assert.equal(report.story.source.href, href);
+  assert.equal(archive.reportSchema(report).citation[0].url, href);
+  const other = href.replace('.sg/', '.sg.example/');
+  for (const bad of [
+    { ...valid, id: id.slice(0, -1) + '0' },
+    { ...valid, source: { ...source, href: href.replace('2026/', '2027/') } },
+    { ...valid, source: { ...source, name: 'SBS Transit' } },
+    { ...valid, id: storyId(other), source: { ...source, href: other } },
+  ]) assert.equal(archive.getReport(bad.id, at, await read(bad)), undefined);
 });
