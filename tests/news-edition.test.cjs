@@ -7,6 +7,7 @@ const load = require('./helpers/load-ts.cjs');
 const { travelNews } = load('src/defaultData/travelNews.ts');
 const news = load('src/utils/travelNews.ts');
 const archive = load('src/utils/newsArchive.ts');
+const covers = load('src/utils/newsCovers.ts');
 
 const now = new Date('2026-12-27T12:00:00Z');
 const copy = require('./fixtures/news-copy.cjs');
@@ -29,6 +30,7 @@ function inventory(readPublished, console = global.console, fetcher, env = {}) {
       if (id === 'server-only') return {};
       if (id === 'node:crypto') return require(id);
       if (id === '@/utils/travelNews') return news;
+      if (id === '@/utils/newsCovers') return covers;
       if (id === '@/defaultData/newsPublishers.json') return require('../src/defaultData/newsPublishers.json');
       if (id === '@/defaultData/travelNews') return { travelNews };
       if (id === '@/utils/newsArchive') return archive;
@@ -42,6 +44,7 @@ test('the same published edition drives reports, related links, feed and officia
   const { selectNotices } = load('src/services/officialNews.ts', {
     require(id) {
       if (id === '@/utils/travelNews') return news;
+      if (id === '@/utils/newsCovers') return covers;
       if (id.startsWith('@/')) return require('../src/' + id.slice(2));
       return require(id);
     },
@@ -84,6 +87,7 @@ test('HTML and incremental pages share the desk edition across 21 + 50 + remaini
     require(id) {
       if (id === '@/services/newsEdition') return { readEdition: () => edition(now) };
       if (id === '@/utils/travelNews') return news;
+      if (id === '@/utils/newsCovers') return covers;
       if (id === '@/utils/newsPagination') return load('src/utils/newsPagination.ts');
       throw new Error(id);
     },
@@ -92,7 +96,7 @@ test('HTML and incremental pages share the desk edition across 21 + 50 + remaini
   const first = await readNewsPage(address);
   assert.equal(first.cards.length, 11);
   assert.equal(first.rows.length, 10);
-  assert.ok(first.cards.every(card => card.automatic && card.photo === null));
+  assert.ok(first.cards.every(card => card.automatic && card.covers[0].src === '/travel-news/covers/flight.webp'));
   assert.equal(first.cards[0].description, details.description);
   const cursor = first.rows.at(-1).id;
   const next = await readNewsPage({ ...address, page: 2 }, cursor);
@@ -278,8 +282,63 @@ test('incomplete attribution, spoofed origins and unsafe image paths discard onl
     const edition = await photoEdition({ ...approvedPhoto, ...override });
     assert.ok(edition.complete);
     const report = archive.getReport(story.id, now, edition);
-    assert.equal(report.story.photo.src, story.photo.src);
-    assert.equal(archive.reportSchema(report).image, undefined);
-    assert.equal(archive.heroImage(report.story).type, 'image/png');
+    assert.equal(report.story.photo.src, '/travel-news/covers/flight.webp');
+    assert.equal(archive.reportSchema(report).image[0].creditText, news.illustrationCredit);
+    assert.equal(archive.heroImage(report.story).type, 'image/webp');
   }
+});
+
+const drawing = {
+  provider: 'illustration', src: '/travel-news/photos/' + '8a'.repeat(32) + '.webp',
+  width: 1200, height: 675, alt: 'A passenger jet flying over the city.',
+  caption: 'An illustration of air travel.', credit: 'The Wandered', href: news.newsPolicyPath,
+};
+
+test('story-specific illustrations are disclosed on every surface and never represented as licensed photos', async () => {
+  const edition = await photoEdition({ ...drawing, internalPrompt: 'private' });
+  const report = archive.getReport(story.id, now, edition);
+  const cover = report.story.photo;
+  assert.equal(cover.src, drawing.src);
+  assert.match(cover.alt, /^AI illustration/);
+  assert.equal(archive.heroImage(report.story).alt, cover.alt);
+  assert.equal(news.licensedPhoto(cover), false);
+  const image = archive.reportSchema(report).image[0];
+  assert.equal(image.contentUrl, 'https://www.thewandered.com' + drawing.src);
+  assert.equal(image.creditText, 'AI illustration · The Wandered');
+  assert.equal(image.license, undefined);
+  assert.equal(image.isBasedOn, undefined);
+  assert.equal(news.newsSection([report.story], 'https://www.thewandered.com/travel-resources').hasPart[0].image.creditText,
+    image.creditText);
+  assert.doesNotMatch(JSON.stringify(report), /internalPrompt|private/);
+  for (const invalid of [null, story.photo, ...[
+    { width: 768 }, { src: '/travel-news/covers/hotel.webp' }, { caption: '<script>' }, { alt: '' },
+    { href: 'https://example.org/' }, { credit: 'Not the publisher' }, { license: 'CC0 1.0' },
+  ].map(override => ({ ...drawing, ...override }))]) {
+    const fallback = archive.getReport(story.id, now, await photoEdition(invalid));
+    assert.equal(fallback.story.photo.src, '/travel-news/covers/flight.webp');
+  }
+});
+
+test('the reviewed Portland photo is pinned to one verified source and takes precedence over drawings', async () => {
+  const id = 'to-drone-shows-or-cherry-drops-ride-free-on-trimet-this-new-year-acf65f4a75';
+  const source = { name: 'TriMet', date: '2026-12-29',
+    href: 'https://news.trimet.org/2026/12/to-drone-shows-or-cherry-drops-ride-free-on-trimet-this-new-years-eve/' };
+  const item = { ...story, id, source, title: 'TriMet offers free New Year’s Eve rides and later MAX service',
+    category: 'Travel Deals', summary: 'In Portland, TriMet will offer rides on buses, MAX trains and other services on New Year’s Eve.',
+    published: '2026-12-30', through: '2026-12-31' };
+  const date = new Date('2026-12-30T12:00:00Z');
+  for (const photo of [null, story.photo, drawing]) {
+    const edition = await inventory(async () => [{ story: { ...item, photo }, details }])(date);
+    const report = archive.getReport(id, date, edition);
+    assert.equal(report.story.photo.src, '/travel-news/covers/trimet.webp');
+    const image = archive.reportSchema(report).image[0];
+    assert.equal(image.license, 'https://creativecommons.org/licenses/by/4.0/');
+    assert.match(image.creditText, /Truflip99/);
+    assert.equal(archive.heroImage(report.story).url, image.contentUrl);
+  }
+  for (const change of [{ id: story.id }, { source: story.source }]) {
+    assert.equal(covers.primaryCover({ ...item, ...change }).provider, 'illustration');
+  }
+  const options = covers.coverChoices({ ...item, photo: approvedPhoto });
+  assert.deepEqual(Array.from(options, p => p.src), [approvedPhoto.src, '/travel-news/covers/trimet.webp', '/travel-news/covers/rail.webp']);
 });
