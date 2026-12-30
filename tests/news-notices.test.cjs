@@ -47,8 +47,8 @@ test('dated status notices, event headlines and regular news have distinct cutof
   }
 });
 
-test('the 40-publisher registry admits full snapshots and keeps source diagnostics for partial outages', () => {
-  assert.equal(sources.length, 40);
+test('the 60-publisher registry admits full snapshots and keeps source diagnostics for partial outages', () => {
+  assert.equal(sources.length, 60);
   for (const key of [s => s.id, s => s.name, s => new URL(s.url).origin]) {
     assert.equal(new Set(sources.map(key)).size, sources.length);
   }
@@ -60,7 +60,7 @@ test('the 40-publisher registry admits full snapshots and keeps source diagnosti
     version: 1, generatedAt: now.toISOString(),
     sources: sources.map(({ id }) => ({ id, unavailable: id === 'faa' })),
   };
-  for (const count of [101, 200]) {
+  for (const count of [101, 200, 201, 300]) {
     const result = readNotices({ ...snapshot, items: items.slice(0, count) }, travelNews, now);
     assert.equal(result.scan, snapshot.generatedAt);
     assert.equal(result.issues, 'faa-unavailable');

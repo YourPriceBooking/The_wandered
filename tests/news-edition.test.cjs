@@ -367,3 +367,23 @@ test('secondary sources require an approved topic, publisher, exact URL and labe
   assert.equal((await read([{ href, label }], story)).references, undefined);
   assert.equal((await read([{ href, label }], { ...match, category: 'Travel Alerts' })).references, undefined);
 });
+
+test('all newly verified regional publishers can reach the public archive but a substituted origin cannot', async () => {
+  const publishers = require('../src/defaultData/newsPublishers.json').filter(p => p.country);
+  assert.equal(publishers.length, 20);
+  const records = publishers.map((p, i) => {
+    const href = new URL('/public-news-' + p.id + '/', p.url).href;
+    return { story: { ...story, id: storyId(href), title: 'Visitor transport changes for route ' + i,
+      country: p.country, source: { ...story.source, name: p.name, href } }, details };
+  });
+  const edition = await inventory(async () => records)(now);
+  for (const record of records) {
+    const article = archive.getReport(record.story.id, now, edition);
+    assert.equal(article.story.source.href, record.story.source.href);
+    assert.equal(archive.reportSchema(article).citation[0].url, record.story.source.href);
+  }
+  const bad = structuredClone(records[0]);
+  bad.story.source.name = records[1].story.source.name;
+  const rejected = await inventory(async () => [bad])(now);
+  assert.equal(archive.getReport(bad.story.id, now, rejected), undefined);
+});
