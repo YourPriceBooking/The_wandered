@@ -259,7 +259,9 @@ for (const url of staticPages) {
       assert.equal(policy.textContent, url.startsWith('/ukraine') ? 'Як ми готуємо Travel News'
         : url.startsWith('/poland') ? 'Jak przygotowujemy Travel News' : 'How we prepare Travel News');
       assert.match(policy.nextElementSibling.textContent, /Drafted with AI/);
-      assert.match(policy.nextElementSibling.nextElementSibling.textContent, /Travel Resources/);
+      const covers = policy.nextElementSibling.nextElementSibling;
+      assert.match(covers.textContent, /AI illustration/);
+      assert.match(covers.nextElementSibling.textContent, /Travel Resources/);
       assert.doesNotMatch(d.querySelector('body > footer').textContent, /No claim to original/);
       assert.ok(main.querySelector('a[href="https://www.yourpricebooking.com/support"]'));
       assert.equal(d.querySelectorAll('link[rel="alternate"][hreflang]').length, 4);
@@ -1816,6 +1818,17 @@ test('Blog API publication and withdrawal update article, feed, archive and site
       assert.ok(html.includes('rel="canonical" href="' + newsHome + '/' + id + '"'));
       assert.ok(html.includes(notice.url));
       assert.ok(html.includes('Drafted with AI · Published automatically'));
+      // This legacy fixture has no photo. The article and social preview
+      // must already have a labeled cover before any browser JS runs.
+      const cover = new JSDOM(html);
+      try {
+        const d = cover.window.document;
+        const image = d.querySelector('article figure img');
+        assert.equal(image.getAttribute('src'), '/travel-news/covers/flight.webp');
+        assert.match(image.alt, /^AI illustration/);
+        assert.match(d.querySelector('article figcaption').textContent, /AI illustration · The Wandered/);
+        assert.equal(d.querySelector('meta[property="og:image"]').content, newsHome + '/covers/flight.webp');
+      } finally { cover.window.close(); }
       assert.match(html, /href="\/live-flights-map"[^>]*>Check airports and flights/);
     }
     for (const route of ['/travel-news', '/travel-news?category=flights', '/travel-resources', '/sitemap.xml']) {
