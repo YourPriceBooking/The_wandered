@@ -1,9 +1,11 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
+import references from '@/defaultData/newsContextReferences.json';
 import publishers from '@/defaultData/newsPublishers.json';
 import { travelNews } from '@/defaultData/travelNews';
 import { details, type Details } from '@/utils/newsArchive';
-import { eastern, identity, storyUrl, timely } from '@/utils/newsRules.js';
+import { eastern, identity, storyUrl, timely, words } from '@/utils/newsRules.js';
+import { newsTools } from '@/utils/newsTools';
 import { primaryCover } from '@/utils/newsCovers';
 import { newsCategories, newsPolicyPath, type Illustration, type LicensedPhoto, type TravelStory } from '@/utils/travelNews';
 
@@ -93,17 +95,28 @@ function report(value: unknown, today: string): { story: TravelStory; details: D
     body.push({ heading: section.heading, paragraphs: section.paragraphs });
   }
 
+  // Trust only an exact, locally registered supplemental citation for this
+  // publisher and subject. Do not pass raw API objects into HTML or JSON-LD.
+  const extra = value.details.references;
+  const ref = Array.isArray(extra) && extra.length === 1 ? extra[0] : null;
+  const topicText = ' ' + words([title, summary, description,
+    ...body.flatMap(s => [s.heading, ...s.paragraphs])].join(' ')) + ' ';
+  const approved = category !== 'Travel Alerts' && record(ref) && references.find(row =>
+    row.href === ref.href && row.href !== source.href && row.label === ref.label &&
+    row.publishers.includes(publisher.id) && row.terms.some(group =>
+      group.every(term => topicText.includes(' ' + words(term) + ' '))));
   const origin = { name: publisher.name, href: source.href, date: source.date, updated: publisher.id === 'state' };
   return {
     story: {
       id, title, country, summary, published, through, category, aiDrafted, autoPublished, format,
       source: origin,
       photo: primaryCover({ id, title, summary, category, source: origin }, checkedCover(value.story.photo, source.href)),
-      links: [category === 'Flights'
+      links: autoPublished ? newsTools({ category, title, country, summary }, publisher.id) : [category === 'Flights'
         ? { kind: 'flights', label: 'Check airports and flights', href: '/live-flights-map' }
         : { kind: 'weather', label: 'Check your local forecast', href: '/global-weather' }],
     },
-    details: { description, sections: body },
+    details: { description, sections: body,
+      ...(approved ? { references: [{ label: approved.label, href: approved.href }] } : {}) },
   };
 }
 

@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import StructuredData from '@/components/StructuredData/StructuredData';
 import { siteUrl } from '@/utils/articleUrl';
 import { readEdition } from '@/services/newsEdition';
+import { readingTip } from '@/utils/newsTools';
 import { coverChoices } from '@/utils/newsCovers';
 import { newsHref, newsPolicyPath, storyLabel } from '@/utils/travelNews';
 import { editorialUrl, getReport, heroImage, newsDate, reportSchema, updatesPath } from '@/utils/newsArchive';
@@ -50,6 +51,8 @@ export default async function TravelReport({ params }: Props) {
   const { id, title, category, country, published, source, archived } = story;
   const subject = { id, category };
   const hero = heroImage(story);
+  const tip = readingTip(story, actions, sections);
+  const sidebar = actions.filter(link => link !== tip?.link);
   return (
     <main className={s.main}>
       <Trail story={story} />
@@ -76,18 +79,21 @@ export default async function TravelReport({ params }: Props) {
           <div className={s.copy}>
             <Cover choices={coverChoices(story)}><ReportPhoto hero={hero} /></Cover>
             <p className={s.lead}>{story.summary}</p>
-            {sections.map(section => (
+            {sections.map((section, index) => (
               <section key={section.heading}>
                 <h2>{section.heading}</h2>
                 {section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+                {tip?.index === index && (
+                  <p>{tip.before}<ResourceLink story={subject} link={tip.link} />{tip.after}</p>
+                )}
               </section>
             ))}
           </div>
           <aside aria-label="Travel tools and references" className={s.sidebar}>
-            {actions.length > 0 && (
+            {sidebar.length > 0 && (
               <section>
                 <h2>Plan your trip</h2>
-                {actions.map(link => (
+                {sidebar.map(link => (
                   <div key={link.href}>
                     <ResourceLink story={subject} link={link} />
                     {link.sourceUpdated && (
