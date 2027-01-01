@@ -1,0 +1,25 @@
+// Like the shared trip planner, keep these styles scoped to one root.
+// A shared CSS module also loads the entire news archive CSS on Travel Resources.
+.travel-windows {
+  margin: 1.4rem auto;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #c6d8d8;
+  border-left: 4px solid #21655c;
+  background: #f6faf9;
+  color: #143b3e;
+  border-radius: .55rem;
+  text-align: left;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  h2 { font-size: 1.3rem; margin: 0; }
+  p, small { color: #3d565b; }
+  p { margin: .25rem 0 .8rem; }
+  ul { padding: 0; list-style: none; margin: 0; display: grid; gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+  li { border-top: 1px solid #c6d8d8; display: flex; flex-direction: column; gap: .35rem; padding: .75rem 0; }
+  strong { font-size: .85rem; color: #854207; }
+  a, summary { color: #075e63; text-decoration: underline; font-weight: 600; }
+  summary { cursor: pointer; padding: .6rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  span, small { font-size: .9rem; }
+}

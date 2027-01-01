@@ -28,6 +28,15 @@ function smrtStoryUrl(value) {
 function storyUrl(source, value) {
   if (!clean(value)) return null;
   if (source.id === 'sgsmrt') return source.url === smrtBase ? smrtStoryUrl(value) : null;
+  // The airlines operate separate newsroom and operational sites. Match
+  // raw, complete operational URLs before parsing any relative newsroom
+  // paths. A publisher never inherits another operator's second origin.
+  if (value.length <= 600 && !/[\p{Cc}\p{Cf}]/u.test(value)) {
+    if (source.id === 'cathay' && source.url === 'https://news.cathaypacific.com/feed/en' &&
+      /^https:\/\/www\.cathaypacific\.com\/cx\/en_US\/latest-news\/[a-z0-9-]+\/[a-z0-9-]+\.html$/.test(value)) return value;
+    if (source.id === 'delta' && source.url === 'https://news.delta.com/rss.xml' &&
+      /^https:\/\/www\.delta\.com\/us\/en\/advisories\/[a-z0-9-]+\/[a-z0-9-]+$/.test(value)) return value;
+  }
   try {
     const url = new URL(value, source.url);
     if (url.origin !== new URL(source.url).origin || url.username || url.password ||
@@ -38,12 +47,22 @@ function storyUrl(source, value) {
   } catch { return null; }
 }
 
-function identity(url, title) {
-  const path = new URL(url).pathname.replace(/\/$/, '').toLowerCase();
-  const keys = ['url:' + new URL(url).hostname + path, 'title:' + words(title)];
-  // Syndicated releases often keep an identical descriptive slug on a second official domain.
-  const slug = path.split('/').pop();
-  if (slug.length >= 28 && slug.split('-').length >= 5) keys.push('slug:' + slug);
+// Paths on these allowlisted hosts identify documents. Campaign strings,
+// fragments and optional trailing slashes do not. Never use a bare headline
+// or slug as an identity across different dates, routes or publishers.
+const syndicated = new Map([
+  ['https://www.nnepra.com/amtrak-downeaster-celebrates-25-years-of-service',
+    'https://media.amtrak.com/2026/12/amtrak-downeaster-celebrates-25-years-of-service'],
+]);
+function identity(url, _title) {
+  const u = new URL(url);
+  const path = u.pathname.replace(/\/$/, '');
+  const canonical = u.origin + path;
+  const keys = ['url:' + (syndicated.get(canonical) || canonical)];
+  if (u.origin === 'https://www.beritajakarta.id') {
+    const hit = /^\/en\/read\/(\d+)\//.exec(path);
+    if (hit) keys.push('beritajakarta:' + hit[1]);
+  }
   return keys;
 }
 

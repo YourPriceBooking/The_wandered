@@ -1818,16 +1818,41 @@ test('Blog API publication and withdrawal update article, feed, archive and site
       assert.ok(html.includes('rel="canonical" href="' + newsHome + '/' + id + '"'));
       assert.ok(html.includes(notice.url));
       assert.ok(html.includes('Drafted with AI · Published automatically'));
-      // This legacy fixture has no photo. The article and social preview
-      // must already have a labeled cover before any browser JS runs.
+      // A missing cover stays text-only. A later verified photo or
+      // individual illustration must reach all server-rendered surfaces.
       const cover = new JSDOM(html);
       try {
         const d = cover.window.document;
-        const image = d.querySelector('article figure img');
-        assert.equal(image.getAttribute('src'), '/travel-news/covers/flight.webp');
-        assert.match(image.alt, /^AI illustration/);
-        assert.match(d.querySelector('article figcaption').textContent, /AI illustration · The Wandered/);
-        assert.equal(d.querySelector('meta[property="og:image"]').content, newsHome + '/covers/flight.webp');
+        const schema = [...d.querySelectorAll('script[type="application/ld+json"]')]
+          .map(node => JSON.parse(node.textContent)).find(node => node['@type'] === 'NewsArticle');
+        assert.equal(schema.url, newsHome + '/' + id);
+        const photo = publication.story.photo;
+        if (!photo) {
+          assert.equal(d.querySelector('article figure, article figcaption'), null);
+          assert.equal(d.querySelector('meta[property="og:image"], meta[name="twitter:image"]'), null);
+          assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary');
+          assert.equal(Object.hasOwn(schema, 'image'), false);
+        } else {
+          const image = d.querySelector('article figure img');
+          const caption = d.querySelector('article figcaption');
+          const url = new URL(photo.src, newsHome).href;
+          assert.equal(image.getAttribute('src'), photo.src);
+          assert.equal(image.alt, photo.alt);
+          assert.ok(caption.textContent.includes(photo.caption));
+          assert.equal(d.querySelector('meta[property="og:image"]').content, url);
+          assert.equal(d.querySelector('meta[name="twitter:image"]').content, url);
+          assert.equal(d.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
+          assert.equal(schema.image[0].contentUrl, url);
+          if (photo.provider === 'illustration') {
+            assert.match(caption.textContent, /AI illustration · The Wandered/);
+            assert.equal(caption.querySelector('a[rel~="license"]'), null);
+            assert.equal(Object.hasOwn(schema.image[0], 'license'), false);
+          } else {
+            assert.ok(caption.textContent.includes(photo.credit));
+            assert.equal(caption.querySelector('a[rel~="license"]').href, photo.licenseUrl);
+            assert.equal(schema.image[0].license, photo.licenseUrl);
+          }
+        }
         // A known airport now takes the reader directly to that airport.
         const target = 'a[href="/live-flights-map?airport=PIT"]';
         const inline = d.querySelector('article section p ' + target);
@@ -1851,6 +1876,20 @@ test('Blog API publication and withdrawal update article, feed, archive and site
     await checkVisibility(false);
     publicEdition.published = [publication];
     await checkVisibility(true);
+    publication.story.photo = {
+      provider: 'illustration', src: '/travel-news/photos/' + 'ac'.repeat(32) + '.webp',
+      width: 1200, height: 675, alt: 'AI illustration of a jet on the Sample Bay route.',
+      credit: 'The Wandered', href: '/authors#travel-news-policy', caption: 'Illustrated route to Sample Bay.',
+    };
+    await checkVisibility(true);
+    publication.story.photo = {
+      provider: 'publisher', src: '/travel-news/photos/' + 'ab'.repeat(32) + '.webp',
+      width: 1200, height: 675, alt: 'Pittsburgh airport terminal viewed from above.',
+      credit: 'Example photographer', title: 'Pittsburgh terminal', caption: 'An earlier view of the terminal.',
+      href: notice.url, license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    };
+    await checkVisibility(true);
+    delete publication.story.photo;
     // The existing words become a link only while the public CMS record still matches.
     const paragraph = 'For views of the Statue of Liberty, take the Staten Island Ferry in New York City.';
     const reading = { postId: '6b01b410e75e067d2857903f', path: '/usa/new-york-city-in-a-day-a-free-statue-of-liberty-view',

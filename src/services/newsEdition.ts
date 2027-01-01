@@ -8,7 +8,7 @@ import { eastern, identity, storyUrl, timely, words } from '@/utils/newsRules.js
 import { validateReading } from '@/utils/newsReadingRules.js';
 import { newsTools } from '@/utils/newsTools';
 import { primaryCover } from '@/utils/newsCovers';
-import { newsCategories, newsPolicyPath, type Illustration, type LicensedPhoto, type TravelStory } from '@/utils/travelNews';
+import { localDateCheck, newsCategories, newsPolicyPath, type Illustration, type LicensedPhoto, type TravelStory } from '@/utils/travelNews';
 
 const endpoint = 'https://www.thewandered.com/blog/api/travel-news/public';
 
@@ -53,7 +53,10 @@ function checkedCover(raw: unknown, source: string): LicensedPhoto | Illustratio
     return { provider, src, width, height, caption, credit, href,
       alt: /^AI illustration\b/i.test(alt) ? alt : 'AI illustration. ' + alt };
   }
-  if (!photoText(credit, 160) || !photoText(title, 180) || typeof href !== 'string' || href.length > 1500 ||
+  if (!photoText(credit, 160) ||
+    /^(?:unknown|anonymous|uncredited|not specified|author missing|unidentified|unspecified|copyright holder|n\/?a)$/i.test(credit) ||
+    !photoText(title, 180) || typeof href !== 'string' || href.length > 1500 ||
+    [title, alt, caption, credit].some(field => /^AI illustration\b/i.test(field)) ||
     typeof license !== 'string' || typeof licenseUrl !== 'string' || licenses.get(license) !== licenseUrl) return;
   if (provider === 'publisher') {
     if (href !== source) return;
@@ -69,7 +72,7 @@ function checkedCover(raw: unknown, source: string): LicensedPhoto | Illustratio
 
 // Accept the Blog API's public projection only. Never spread arbitrary response
 // fields into a client component, metadata, JSON-LD or the sitemap.
-function report(value: unknown, today: string): { story: TravelStory; details: Details } | undefined {
+function report(value: unknown, today: string, now: Date): { story: TravelStory; details: Details } | undefined {
   if (!record(value) || !record(value.story) || !record(value.details) ||
     'status' in value || 'notice' in value || 'copy' in value || 'status' in value.story) return;
   const { id, title, country, summary, published, through, source, aiDrafted, autoPublished, format } = value.story;
@@ -80,7 +83,7 @@ function report(value: unknown, today: string): { story: TravelStory; details: D
     typeof id !== 'string' || !/^[a-z0-9-]{1,64}-[a-f0-9]{10}$/.test(id) ||
     typeof aiDrafted !== 'boolean' || typeof autoPublished !== 'boolean' || (autoPublished && !aiDrafted) ||
     !date(published) || !date(through) || !date(source.date) ||
-    source.date > published || published > today || through < published ||
+    published > today || through < published ||
     !timely({ date: source.date, title: '' }, through) ||
     !plain(title, 20, 110) || !plain(country, 2, 60) || !plain(summary, 80, 650) ||
     !plain(description, 65, 180) || !Array.isArray(sections) || sections.length < 2 || sections.length > 4) return;
@@ -88,6 +91,9 @@ function report(value: unknown, today: string): { story: TravelStory; details: D
   const publisher = publishers.find(entry => entry.name === source.name);
   if (!publisher || typeof source.href !== 'string' || storyUrl(publisher, source.href) !== source.href ||
     !id.endsWith('-' + createHash('sha256').update(source.href).digest('hex').slice(0, 10))) return;
+  const needsProof = source.date > published || source.checkedAt !== undefined || source.exactAt !== undefined;
+  const localDateCheckedAt = needsProof ? localDateCheck(publisher.id, source.date, source, published, now) : undefined;
+  if (needsProof && localDateCheckedAt === undefined) return;
   const body: Details['sections'] = [];
   for (const section of sections) {
     if (!record(section) || !plain(section.heading, 4, 100) ||
@@ -96,17 +102,34 @@ function report(value: unknown, today: string): { story: TravelStory; details: D
     body.push({ heading: section.heading, paragraphs: section.paragraphs });
   }
 
-  // Trust only an exact, locally registered supplemental citation for this
-  // publisher and subject. Do not pass raw API objects into HTML or JSON-LD.
+  // A verified same-operator timetable can supplement a short route
+  // notice. Other citations must be present in the reviewed registry.
   const extra = value.details.references;
   const ref = Array.isArray(extra) && extra.length === 1 ? extra[0] : null;
   const topicText = ' ' + words([title, summary, description,
     ...body.flatMap(s => [s.heading, ...s.paragraphs])].join(' ')) + ' ';
-  const approved = category !== 'Travel Alerts' && record(ref) && references.find(row =>
+  const reference = category !== 'Travel Alerts' && record(ref) && references.find(row =>
     row.href === ref.href && row.href !== source.href && row.label === ref.label &&
     row.publishers.includes(publisher.id) && row.terms.some(group =>
       group.every(term => topicText.includes(' ' + words(term) + ' '))));
-  const origin = { name: publisher.name, href: source.href, date: source.date, updated: publisher.id === 'state' };
+  let timetable;
+  if (!reference && publisher.kind === 'transit' && record(ref) && typeof ref.href === 'string' && typeof ref.label === 'string' &&
+    ref.href.length <= 540 && ref.href.startsWith('https://') && storyUrl(publisher, ref.href) === ref.href &&
+    new URL(ref.href).origin === new URL(source.href).origin &&
+    ref.href.replace(/\/$/, '') !== source.href.replace(/\/$/, '')) {
+    const number = /^Official timetable · Route (\d{1,4}[A-Z]?)$/.exec(ref.label)?.[1];
+    const text = [title, summary, ...body.flatMap(section => section.paragraphs)].join(' ');
+    const routes = new Set(Array.from(words(text).matchAll(/\b(?:route|service|line|bus) (\d{1,4}[a-z]?)\b/g),
+      (match: RegExpMatchArray) => match[1].toUpperCase()));
+    if (number && routes.size === 1 && routes.has(number) &&
+        new RegExp(String.raw`(?:^|[-_/])${number}(?:[-_/.]|$)`, 'i').test(new URL(ref.href).pathname) &&
+        new RegExp(String.raw`\b(?:route|service)\s+${number}\b`, 'i').test(text)) {
+      timetable = { href: ref.href, label: ref.label };
+    }
+  }
+  const approved = reference || timetable;
+  const origin = { name: publisher.name, href: source.href, date: source.date, updated: publisher.id === 'state',
+    ...(needsProof ? { localDateCheckedAt } : {}) };
   const reading = autoPublished && category !== 'Travel Alerts'
     ? validateReading(value.details.reading, { country, sections: body }) : undefined;
   return {
@@ -158,7 +181,7 @@ export async function readEdition(now = new Date()) {
     const today = eastern.format(now);
     let complete = true;
     for (const value of published) {
-      const entry = report(value, today);
+      const entry = report(value, today, now);
       if (!entry) { complete = false; continue; }
       const identifiers = keys(entry.story);
       if (identifiers.some(key => seen.has(key))) continue;

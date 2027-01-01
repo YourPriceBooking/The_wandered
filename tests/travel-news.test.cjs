@@ -269,6 +269,13 @@ test('category selection precedes slicing and cursors survive inserts without sk
 
 test('the server sends only the visible cards and compact public fields for the rest of the page', async () => {
   const { readNewsPage } = load('src/services/newsArchivePage.ts', { require(id) {
+    if (id === '@/services/travelWindows') return load('src/services/travelWindows.ts', {
+      require(name) {
+        if (name === '@/utils/newsRules.js') return require('../src/utils/newsRules.js');
+        if (name === '@/defaultData/newsPublishers.json') return require('../src/defaultData/newsPublishers.json');
+        throw new Error(name);
+      },
+    });
     if (id === '@/services/newsEdition') return { readEdition: async () => ({ stories: travelNews, details: load('src/utils/newsArchive.ts').details, now: new Date() }) };
     if (id.startsWith('@/')) return load('src/' + id.slice(2) + '.ts');
     throw new Error(id);

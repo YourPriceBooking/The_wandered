@@ -1,3 +1,5 @@
+import zones from '@/defaultData/newsZones.json';
+
 export const newsTitle = 'Latest Travel News & Updates';
 export const newsCategories = ['Flights', 'Travel Alerts', 'Destinations', 'National Parks', 'Travel Deals'] as const;
 export type NewsFilter = 'All News' | typeof newsCategories[number];
@@ -10,6 +12,8 @@ export type OfficialNotice = {
   updated: boolean;
   checkedAt: string;
   href: string;
+  urgent?: true;
+  periods?: { status: string; range: string }[];
 };
 export type NewsLink = {
   kind: 'guide' | 'flights' | 'weather' | 'map' | 'source';
@@ -46,9 +50,9 @@ export type TravelStory = {
   country: string;
   title: string;
   summary: string;
-  source: { name: string; href: string; date: string; updated?: boolean };
+  source: { name: string; href: string; date: string; updated?: boolean; localDateCheckedAt?: number };
   through: string;
-  photo: Photo | LicensedPhoto | Illustration;
+  photo: Photo | LicensedPhoto | Illustration | null;
   links: NewsLink[];
 };
 
@@ -57,10 +61,12 @@ export function storyLabel(story: TravelStory) {
 }
 
 // A generic sharing card is not a photograph of the subject.
-export const hasNewsPhoto = (photo: TravelStory['photo']) => photo.src.startsWith('/travel-news/');
+export const hasNewsPhoto = (photo: TravelStory['photo']): photo is NonNullable<TravelStory['photo']> =>
+  !!photo && photo.src.startsWith('/travel-news/') &&
+  (!photo.src.startsWith('/travel-news/covers/') || photo.src === '/travel-news/covers/trimet.webp');
 
 export function newsCover(photo: TravelStory['photo']): photo is LicensedPhoto | Illustration {
-  return 'provider' in photo;
+  return !!photo && 'provider' in photo;
 }
 
 export function licensedPhoto(photo: TravelStory['photo']): photo is LicensedPhoto {
@@ -84,17 +90,48 @@ export function photoSchema(photo: LicensedPhoto | Illustration, pageUrl: string
 
 // Compute once on the server. A reader's time zone cannot change the selection at hydration.
 const easternDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' });
+const localClocks = new Map<string, Intl.DateTimeFormat>();
+
+function utcInstant(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(value)) return;
+  const time = Date.parse(value);
+  if (Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value.slice(0, 10)) return time;
+}
+
+// For a source already on tomorrow's calendar, verify the actual check in
+// its registered zone. A date-only announcement never gets an invented hour.
+export function localDateCheck(publisher: string, date: string, proof: { checkedAt?: unknown; exactAt?: unknown },
+  editionDay: string, now: Date) {
+  const check = utcInstant(proof.checkedAt);
+  const source = proof.exactAt === undefined ? check : utcInstant(proof.exactAt);
+  const zone = zones[publisher as keyof typeof zones];
+  if (typeof zone !== 'string' || check === undefined || source === undefined || source > check ||
+    check > now.getTime() || easternDate.format(check) > editionDay) return;
+  let clock = localClocks.get(zone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat('sv-SE', { timeZone: zone });
+    localClocks.set(zone, clock);
+  }
+  if (clock.format(source) === date) return check;
+}
+
+function visible(story: TravelStory, today: string, now: Date) {
+  const { date, localDateCheckedAt } = story.source;
+  return story.published <= today && (localDateCheckedAt === undefined
+    ? date <= today : localDateCheckedAt <= now.getTime());
+}
+
 // Keep published reports discoverable after the deadline for the time-sensitive feed.
 export function newsArchive(stories: TravelStory[], now = new Date()) {
   const today = easternDate.format(now);
-  return stories.filter(story => story.published <= today && story.source.date <= today)
+  return stories.filter(story => visible(story, today, now))
     .sort((a, b) => b.published.localeCompare(a.published) || b.source.date.localeCompare(a.source.date))
     .map(story => ({ ...story, archived: story.through < today }));
 }
 
 export function currentNews(stories: TravelStory[], now = new Date()) {
   const today = easternDate.format(now);
-  return stories.filter(story => story.published <= today && story.source.date <= today && today <= story.through)
+  return stories.filter(story => visible(story, today, now) && today <= story.through)
     .sort((a, b) => b.source.date.localeCompare(a.source.date));
 }
 

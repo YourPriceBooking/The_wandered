@@ -10,6 +10,9 @@ import s from './NewsFeed.module.scss';
 
 const filters: NewsFilter[] = ['All News', ...newsCategories];
 const initialCount = 6;
+const checkTime = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', timeZone: 'UTC',
+});
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 // A separate tab opens the exact preset even if the reader changed a selection on this page.
 function newTab(label: string) {
@@ -75,6 +78,12 @@ function NoticeList({ notices }: { notices: OfficialNotice[] }) {
             </div>
             <span>{notice.title} <span aria-hidden="true">↗︎</span></span>
           </a>
+          {notice.urgent && <>
+            {notice.periods?.map(({ status, range }, index) => (
+              <p key={index}><strong>{status}</strong> · {range}</p>
+            ))}
+            <small>Checked <time dateTime={notice.checkedAt}>{checkTime.format(new Date(notice.checkedAt))}</time></small>
+          </>}
         </li>
       ))}
     </ul>
@@ -82,11 +91,20 @@ function NoticeList({ notices }: { notices: OfficialNotice[] }) {
 }
 
 function OfficialUpdates({ notices, category }: { notices: OfficialNotice[]; category: NewsFilter }) {
-  const remaining = notices.length - 3;
+  const priority = notices.filter(item => item.urgent);
+  const regular = notices.filter(item => !item.urgent);
+  const remaining = regular.length - 3;
   return (
     <section aria-labelledby="official-news-title" className={s.official}>
       <h3 id="official-news-title">Official updates</h3>
-      <NoticeList notices={notices.slice(0, 3)} />
+      {priority.length > 0 && <>
+        <h4>Time-sensitive notices</h4>
+        <NoticeList notices={priority} />
+      </>}
+      {regular.length > 0 && <>
+        {priority.length > 0 && <h4>Other official updates</h4>}
+        <NoticeList notices={regular.slice(0, 3)} />
+      </>}
       {remaining > 0 && (
         <details key={category}>
           <summary onClick={event => {
@@ -94,7 +112,7 @@ function OfficialUpdates({ notices, category }: { notices: OfficialNotice[]; cat
           }}>
             <span>More official updates ({remaining})</span><span>Fewer official updates</span>
           </summary>
-          <NoticeList notices={notices.slice(3)} />
+          <NoticeList notices={regular.slice(3)} />
         </details>
       )}
     </section>

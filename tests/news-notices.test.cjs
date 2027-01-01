@@ -92,3 +92,87 @@ test('SMRT notices accept the exact encoded apostrophe, preserve the canonical I
   assert.equal(select([{ ...item, publisher: 'sgsbs' }]).length, 0);
   assert.equal(select([{ ...item, date: '2026-11-01' }]).length, 0);
 });
+
+test('urgent bulletins bypass the three-card fold while a full story awaits review and reuse validated event ranges', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const React = require('react');
+  const ts = require('typescript');
+  const { JSDOM } = require('jsdom');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { groupUpdates } = load('src/services/officialNews.ts', {
+    require(id) {
+      if (id === '@/utils/travelNews') return load('src/utils/travelNews.ts');
+      if (id.startsWith('@/')) return require('../src/' + id.slice(2));
+      return require(id);
+    },
+  });
+  const js = ts.transpileModule(fs.readFileSync(path.join(__dirname,
+    '../src/app/travel-resources/components/NewsFeed.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  }).outputText;
+  const api = {};
+  new Function('exports', 'require', js)(api, id => {
+    if (id.endsWith('.scss') || id.endsWith('NewsPhoto')) return {};
+    if (id === '@/utils/trackNews') return { newsLink: () => ({}), newsNavigation: () => ({}) };
+    if (id.startsWith('@/')) return load('src/' + id.slice(2) + '.ts');
+    return require(id);
+  });
+  const urgent = Array.from({ length: 5 }, (_, i) => ({
+    ...current, date: '2026-12-26', title: 'Terminal ' + i + ' closed', url: 'https://blueskypit.com/urgent-' + i + '/',
+  }));
+  const items = [urgent[0], ...Array.from({ length: 5 }, (_, i) => ({
+    ...current, title: 'Ordinary ' + i, url: 'https://blueskypit.com/flights-' + i + '/',
+  }))];
+  const snapshot = { version: 1, generatedAt: now.toISOString(), items, urgent };
+  const result = selectNotices(snapshot, [], now);
+  assert.equal(result.length, 10);
+  assert.ok(result.slice(0, 5).every(n => n.urgent));
+  const active = [{ status: 'Upcoming', range: 'Dec 27', href: urgent[2].url },
+    { status: 'Check with operator', range: 'Dec 28', href: urgent[2].url },
+    { status: 'Upcoming', range: 'Dec 31', href: items.at(-1).url }];
+  const { notices, remaining } = groupUpdates(result, active);
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].href, items.at(-1).url);
+  const page = JSDOM.fragment(renderToStaticMarkup(React.createElement(api.default, { stories: [], notices })));
+  for (const { url, title } of urgent) {
+    const links = page.querySelectorAll('a[href="' + url + '"]');
+    assert.equal(links.length, 1);
+    const link = links[0];
+    assert.ok(link.textContent.includes(title));
+    assert.equal(link.closest('details'), null);
+    assert.equal(link.target, '_blank');
+    assert.match(link.rel, /noopener noreferrer/);
+    const stamp = link.closest('li').querySelector('small time');
+    assert.equal(stamp.getAttribute('datetime'), current.checkedAt);
+    assert.match(stamp.textContent, /UTC/);
+  }
+  assert.match(page.textContent, /Upcoming · Dec 27/);
+  assert.match(page.textContent, /Check with operator · Dec 28/);
+  assert.ok(page.textContent.indexOf('Terminal 4 closed') < page.textContent.indexOf('Ordinary 0'));
+  assert.equal(page.querySelectorAll('details a').length, 1);
+  const archived = selectNotices(snapshot, [{ title: 'Published', source: { href: urgent[1].url }, links: [] }], now);
+  assert.ok(!archived.some(r => r.href === urgent[1].url));
+});
+
+test('unverified, stale, malformed, excessive and cross-origin urgent entries cannot bypass regular validation', () => {
+  const urgent = { ...current, title: 'Official service suspended', date: '2026-12-26' };
+  const check = (items, overrides = {}, at = now) => selectNotices({ version: 1, items: [],
+    generatedAt: now.toISOString(), urgent: items, ...overrides }, [], at);
+  assert.equal(check([urgent]).length, 1);
+  for (const change of [{ status: 'draft' }, { copy: 'private' }, { notice: {} }, { title: '<script>' },
+    { title: 'Bad\u202e title' }, { checkedAt: '2026-12-26T15:59:59.000Z' }, { publisher: 'sgsmrt' },
+    { date: '2026-12-23' }, { url: 'https://blueskypit.com.example.com/news/' },
+    { url: 'https://blueskypit.com/news/?trick=1' }, { exactAt: '2026-12-27T00:00:00Z' }]) {
+    assert.equal(check([{ ...urgent, ...change }]).length, 0);
+  }
+  assert.equal(check([urgent], { generatedAt: undefined }).length, 0);
+  assert.equal(check(Array(301).fill(urgent)).length, 0);
+  assert.equal(check([urgent], { items: [current] })[0].urgent, true);
+  assert.equal(check([urgent], {}, new Date(+now + 8 * 3600000)).length, 0);
+  assert.equal(check([urgent], {}, new Date(+now + 8 * 3600000 - 1)).length, 1);
+  assert.equal(check([urgent], {}, new Date(+now - 1)).length, 0);
+  const old = check(undefined, { items: [current] });
+  assert.equal(old.length, 1);
+  assert.equal(old[0].urgent, undefined);
+});
