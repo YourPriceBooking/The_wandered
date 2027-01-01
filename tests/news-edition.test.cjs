@@ -115,6 +115,13 @@ test('HTML and incremental pages share the desk edition across 21 + 50 + remaini
   const edition = inventory(async () => published);
   const { readNewsPage } = load('src/services/newsArchivePage.ts', {
     require(id) {
+      if (id === '@/services/travelWindows') return load('src/services/travelWindows.ts', {
+        require(name) {
+          if (name === '@/utils/newsRules.js') return require('../src/utils/newsRules.js');
+          if (name === '@/defaultData/newsPublishers.json') return require('../src/defaultData/newsPublishers.json');
+          throw new Error(name);
+        },
+      });
       if (id === '@/services/newsEdition') return { readEdition: () => edition(now) };
       if (id === '@/utils/travelNews') return news;
       if (id === '@/utils/newsCovers') return covers;
@@ -126,7 +133,7 @@ test('HTML and incremental pages share the desk edition across 21 + 50 + remaini
   const first = await readNewsPage(address);
   assert.equal(first.cards.length, 11);
   assert.equal(first.rows.length, 10);
-  assert.ok(first.cards.every(card => card.automatic && card.covers[0].src === '/travel-news/covers/flight.webp'));
+  assert.ok(first.cards.every(card => card.automatic && card.covers.length === 0));
   assert.equal(first.cards[0].description, details.description);
   const cursor = first.rows.at(-1).id;
   const next = await readNewsPage({ ...address, page: 2 }, cursor);
@@ -312,9 +319,9 @@ test('incomplete attribution, spoofed origins and unsafe image paths discard onl
     const edition = await photoEdition({ ...approvedPhoto, ...override });
     assert.ok(edition.complete);
     const report = archive.getReport(story.id, now, edition);
-    assert.equal(report.story.photo.src, '/travel-news/covers/flight.webp');
-    assert.equal(archive.reportSchema(report).image[0].creditText, news.illustrationCredit);
-    assert.equal(archive.heroImage(report.story).type, 'image/webp');
+    assert.equal(report.story.photo, null);
+    assert.equal(archive.reportSchema(report).image, undefined);
+    assert.equal(archive.heroImage(report.story), undefined);
   }
 });
 
@@ -345,7 +352,7 @@ test('story-specific illustrations are disclosed on every surface and never repr
     { href: 'https://example.org/' }, { credit: 'Not the publisher' }, { license: 'CC0 1.0' },
   ].map(override => ({ ...drawing, ...override }))]) {
     const fallback = archive.getReport(story.id, now, await photoEdition(invalid));
-    assert.equal(fallback.story.photo.src, '/travel-news/covers/flight.webp');
+    assert.equal(fallback.story.photo, null);
   }
 });
 
@@ -367,10 +374,10 @@ test('the reviewed Portland photo is pinned to one verified source and takes pre
     assert.equal(archive.heroImage(report.story).url, image.contentUrl);
   }
   for (const change of [{ id: story.id }, { source: story.source }]) {
-    assert.equal(covers.primaryCover({ ...item, ...change }).provider, 'illustration');
+    assert.equal(covers.primaryCover({ ...item, ...change }), null);
   }
   const options = covers.coverChoices({ ...item, photo: approvedPhoto });
-  assert.deepEqual(Array.from(options, p => p.src), [approvedPhoto.src, '/travel-news/covers/trimet.webp', '/travel-news/covers/rail.webp']);
+  assert.deepEqual(Array.from(options, p => p.src), [approvedPhoto.src, '/travel-news/covers/trimet.webp']);
 });
 
 test('secondary sources require an approved topic, publisher, exact URL and label in both HTML data and schema', async () => {
@@ -434,4 +441,191 @@ test('SMRT publication keeps its encoded source and citation only with the match
     { ...valid, source: { ...source, name: 'SBS Transit' } },
     { ...valid, id: storyId(other), source: { ...source, href: other } },
   ]) assert.equal(archive.getReport(bad.id, at, await read(bad)), undefined);
+});
+
+const asiaPublishers = require('../src/defaultData/newsPublishers.json');
+const asiaCheck = '2026-12-31T17:10:00.000Z';
+const asiaTimes = [new Date(asiaCheck), new Date('2027-01-01T04:59:59.999Z'), new Date('2027-01-01T05:00:00.000Z')];
+const asiaCards = [
+  ['sgsmrt', 'https://www.smrt.com.sg/news-publications/newsroom/service-announcements/new-bus-route/', '2026-12-31T17:05:00Z'],
+  ['beritajakarta', 'https://www.beritajakarta.id/en/read/63123/holiday-service', '2026-12-31T17:00:00.5Z'],
+  ['tat', 'https://www.tatnews.org/2027/01/holiday-updates/'],
+].map(([publisher, url, exactAt]) => ({
+  publisher, url, category: 'Destinations', title: 'New holiday routes from ' + publisher,
+  date: '2027-01-01', checkedAt: asiaCheck, ...(exactAt && { exactAt }),
+}));
+const crossReport = ({ publisher, url, date, title, category, checkedAt, exactAt }) => {
+  const { name, country } = asiaPublishers.find(p => p.id === publisher);
+  return { story: { ...story, id: storyId(url), published: '2026-12-31', through: '2027-01-03', title, category, country,
+    source: { name, href: url, date, checkedAt, exactAt } }, details };
+};
+
+test('Singapore, Jakarta and Thailand survive local New Year through NY midnight, with original citation days', async () => {
+  const entries = asiaCards.map(crossReport);
+  const read = inventory(async () => entries);
+  for (const at of asiaTimes) {
+    const edition = await read(at);
+    assert.equal(edition.complete, true);
+    for (const { story: item } of entries) {
+      const report = archive.getReport(item.id, at, edition);
+      assert.equal(report.story.published, '2026-12-31');
+      assert.equal(report.story.source.date, '2027-01-01');
+      assert.ok(news.currentNews(edition.stories, at).some(r => r.id === item.id));
+      const schema = archive.reportSchema(report);
+      assert.equal(schema.datePublished, '2026-12-31');
+      assert.equal(schema.citation[0].datePublished, '2027-01-01');
+      assert.doesNotMatch(JSON.stringify(schema), /exactAt|checkedAt|localDateCheckedAt|T17:05/);
+    }
+  }
+  const beforeCheck = new Date(Date.parse(asiaCheck) - 1);
+  assert.equal((await read(beforeCheck)).complete, false);
+  const { stories } = await read(asiaTimes[0]);
+  assert.ok(!news.newsArchive(stories, beforeCheck).some(r => entries.some(p => p.story.id === r.id)));
+  const later = new Date('2027-01-04T05:00:00Z');
+  assert.ok(archive.getReport(entries[0].story.id, later, await read(later)).story.archived);
+});
+
+test('a cross-day report needs UTC proof for that issuer, even after New York catches up', async () => {
+  const changes = [
+    { checkedAt: undefined, localDateCheckedAt: 1 }, { checkedAt: '2027-01-01T05:00:00Z' },
+    { checkedAt: '2026-12-31T17:10:00' }, { checkedAt: '2026-12-31T24:00:00Z' },
+    { exactAt: '2026-12-31T17:10:00.001Z' }, { exactAt: '2026-12-31T15:59:59.999Z', zone: 'Asia/Tokyo' },
+    { date: '2027-01-02' }, { exactAt: null }, { exactAt: '2026-12-31T17:05:00+00:00' },
+    { exactAt: undefined, checkedAt: '2026-12-31T15:59:59.999Z' },
+  ];
+  const batch = changes.map(change => {
+    const entry = crossReport(asiaCards[0]);
+    Object.assign(entry.story.source, change);
+    return entry;
+  });
+  const sameDay = crossReport(asiaCards[0]);
+  sameDay.story.published = '2027-01-01';
+  sameDay.story.source.exactAt = '2027-01-01T05:00:01Z';
+  batch.push(sameDay);
+  const read = inventory(async () => [...batch, publication]);
+  for (const at of [asiaTimes[0], asiaTimes[2]]) {
+    const edition = await read(at);
+    assert.equal(edition.complete, false);
+    assert.equal(edition.stories.length, travelNews.length + 1);
+    assert.equal(edition.stories.at(-1).id, story.id);
+  }
+});
+
+test('official notices cross New Year without a guessed hour and retain the 24h TTL and URL deduplication', () => {
+  const { selectNotices } = load('src/services/officialNews.ts', {
+    require(id) {
+      if (id === '@/utils/travelNews') return news;
+      if (id.startsWith('@/')) return require('../src/' + id.slice(2));
+      return require(id);
+    },
+  });
+  const list = (items, at, stories = []) => selectNotices({ version: 1, items }, stories, at);
+  const bad = [
+    { ...asiaCards[0], exactAt: '2026-12-31T17:10:00.001Z' },
+    { ...asiaCards[1], exactAt: '2026-12-31T16:59:59Z' },
+    { ...asiaCards[2], checkedAt: '2026-12-31T16:59:59Z' },
+    { ...asiaCards[2], publisher: 'pit', url: story.source.href },
+  ];
+  for (const at of asiaTimes) {
+    assert.equal(list(asiaCards, at).length, 3);
+    assert.equal(list(asiaCards, at, [crossReport(asiaCards[0]).story]).length, 2);
+    assert.equal(list(bad, at).length, 0);
+  }
+  assert.equal(list(asiaCards, new Date(Date.parse(asiaCheck) + 86400000)).length, 0);
+});
+
+test('all publisher clocks resolve and NY midnight follows both DST changes', () => {
+  const zones = require('../src/defaultData/newsZones.json');
+  assert.deepEqual(Object.keys(zones).sort(), asiaPublishers.map(p => p.id).sort());
+  for (const zone of new Set(Object.values(zones))) assert.ok(new Intl.DateTimeFormat('sv-SE', { timeZone: zone }));
+  for (const [usDay, singapore, midnight] of [
+    ['2027-03-14', '2027-03-15', '2027-03-15T04:00:00Z'],
+    ['2027-11-07', '2027-11-08', '2027-11-08T05:00:00Z'],
+  ]) {
+    const check = ms => news.localDateCheck('sgsmrt', singapore, { checkedAt: new Date(ms).toISOString() }, usDay, new Date(ms));
+    const boundary = Date.parse(midnight);
+    assert.equal(check(boundary - 1), boundary - 1);
+    assert.equal(check(boundary), undefined);
+  }
+});
+
+test('verified timetable citation requires the same operator, unambiguous route, safe path and exact label', async () => {
+  const href = 'https://wwww.septa.org/winter-route-12a/';
+  const trip = { ...story, source: { href, date: '2026-12-26', name: 'SEPTA' }, id: storyId(href),
+    category: 'Travel Alerts', title: 'SEPTA changes the timetable for Route 12A' };
+  const ref = { label: 'Official timetable · Route 12A', href: 'https://wwww.septa.org/route-12a-timetable/' };
+  const lookup = async (references, value = trip) => {
+    const data = await inventory(async () => [{ story: value, details: { ...details, references } }])(now);
+    const report = archive.getReport(value.id, now, data);
+    assert.ok(report);
+    return report;
+  };
+  const actual = await lookup([{ ...ref, private: 'never exposed' }]);
+  assert.deepEqual(structuredClone(actual.references), [ref]);
+  assert.equal(archive.reportSchema(actual).citation.filter(r => r.url === ref.href).length, 1);
+  for (const change of [
+    { href: 'https://wwww.septa.org/route-112a/' }, { href: 'https://wwww.septa.org/route-12/' },
+    { href: 'https://wwww.septa.org/route-12a/?affiliate' }, { href: ref.href.replace('septa.org', 'septa.org.evil') },
+    { href }, { href: href.slice(0, -1) }, { label: 'Buy tickets now' }, { label: 'Official timetable · Route 12' },
+  ]) assert.equal((await lookup([{ ...ref, ...change }])).references, undefined);
+  assert.equal((await lookup([ref, ref])).references, undefined);
+  assert.equal((await lookup([ref], { ...trip, title: trip.title + ' and bus 99' })).references, undefined);
+  assert.equal((await lookup([{ ...ref, href: 'https://blueskypit.com/route-12a/' }], { ...story, title: trip.title })).references, undefined);
+});
+
+test('Yosemite and SMRT 968 stay text-only for old placeholders, missing and invalid covers with unchanged copy and dates', async () => {
+  const reports = require('./fixtures/desk-covered.json');
+  const clock = new Date('2027-01-01T14:00:00Z');
+  const { pageMetadata } = load('src/utils/seoMetadata.ts');
+  for (const mode of ['legacy', 'absent', 'pending', 'forged']) {
+    const rows = structuredClone(reports);
+    for (const item of rows) {
+      if (mode === 'absent') delete item.story.photo;
+      if (mode === 'pending') Object.assign(item.story, { photo: null, coverPending: true });
+      if (mode === 'forged') item.story.photo = { ...approvedPhoto, credit: 'Uncredited' };
+    }
+    const edition = await inventory(async () => rows)(clock);
+    assert.equal(edition.complete, true);
+    for (const row of reports) {
+      const report = archive.getReport(row.story.id, clock, edition);
+      assert.equal(report.story.photo, null);
+      assert.equal(report.story.autoPublished, false);
+      assert.equal(report.story.published, row.story.published);
+      assert.deepEqual(structuredClone(report.sections), row.details.sections);
+      assert.equal(covers.coverChoices(report.story).length, 0);
+      assert.equal(archive.reportSchema(report).image, undefined);
+      const metadata = pageMetadata({ title: report.story.title, description: report.description,
+        path: news.newsHref(report.story.id), image: archive.heroImage(report.story) });
+      assert.equal(metadata.openGraph.images.length, 0);
+      assert.equal(metadata.twitter.images.length, 0);
+      assert.equal(metadata.twitter.card, 'summary');
+      assert.doesNotMatch(JSON.stringify([report, metadata]), /(?:park|bus)\.webp/);
+    }
+  }
+});
+
+test('reviewed archive WebPs are bound to their exact story ID, source, rights and credit', async () => {
+  const reports = require('./fixtures/desk-covered.json');
+  const reviewed = require('../src/defaultData/newsArchivePhotos.json');
+  const clock = new Date('2027-01-01T14:00:00Z');
+  for (const item of reports) {
+    const pin = reviewed.find(p => p.storyId === item.story.id);
+    assert.ok(pin);
+    const other = reviewed.find(p => p !== pin);
+    const photo = { ...approvedPhoto, src: pin.src, credit: pin.credit, href: pin.href, license: pin.license,
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', caption: 'Archive photo — a view of the site in 2021.' };
+    const get = async override => {
+      const data = await inventory(async () => [{ ...item, story: { ...item.story, photo: { ...photo, ...override } } }])(clock);
+      return archive.getReport(item.story.id, clock, data).story.photo;
+    };
+    assert.equal((await get({})).src, pin.src);
+    for (const change of [{ src: other.src, href: other.href, credit: other.credit }, { caption: 'Current conditions.' },
+      { credit: 'Other photographer' }, { href: other.href },
+      { license: 'CC0 1.0', licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/' }]) {
+      assert.equal(await get(change), null);
+    }
+    assert.equal(await get({ src: pin.src, provider: 'illustration' }), null);
+    const replacement = await get({ ...approvedPhoto });
+    assert.equal(replacement.src, approvedPhoto.src);
+  }
 });

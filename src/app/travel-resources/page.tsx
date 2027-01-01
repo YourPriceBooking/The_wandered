@@ -1,5 +1,7 @@
 import 'leaflet/dist/leaflet.css';
-import { readNotices } from '@/services/officialNews';
+import TravelWindows from '../travel-news/TravelWindows';
+import { travelWindows } from '@/services/travelWindows';
+import { groupUpdates, readNotices } from '@/services/officialNews';
 import { readEdition } from '@/services/newsEdition';
 import { currentNews, newsSection } from '@/utils/travelNews';
 import { airportFromQuery, airportsNear } from '@/services/resourceAirports';
@@ -52,7 +54,9 @@ export default async function TravelResourcesPage({ searchParams }: {
   searchParams: { stop?: string | string[]; airport?: string | string[]; map?: string | string[] };
 }) {
   const { stories: travelNews, now, snapshot } = await readEdition();
-  const { notices, scan, issues } = readNotices(snapshot, travelNews, now);
+  const windows = travelWindows(snapshot, now);
+  const { notices: rawNotices, scan, issues } = readNotices(snapshot, travelNews, now);
+  const { notices, remaining: active } = groupUpdates(rawNotices, windows);
   const stories = currentNews(travelNews, now);
   const initialAirport = airportFromQuery(searchParams.airport);
   const guide = mapGuides.find(item => item.id === searchParams.map);
@@ -84,6 +88,7 @@ export default async function TravelResourcesPage({ searchParams }: {
           </TravelDashboard>
         </div>
 
+        <TravelWindows items={active} />
         <TravelFaq />
         <StructuredData value={{ ...webPage, hasPart: newsSection(stories, pageUrl, notices) }} />
         <StructuredData value={trail} />

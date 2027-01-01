@@ -18,7 +18,7 @@ export function socialImage(key: string, alt: string): SocialImage {
 }
 
 export function pageMetadata({ title, description, path, language = 'en', image, index = true }: {
-  title: string; description: string; path?: string; language?: SeoLanguage; image: SocialImage; index?: boolean;
+  title: string; description: string; path?: string; language?: SeoLanguage; image: SocialImage | undefined; index?: boolean;
 }): Metadata {
   const url = path ? new URL(path, siteUrl).href : undefined;
   return {
@@ -29,8 +29,8 @@ export function pageMetadata({ title, description, path, language = 'en', image,
     title, description,
     ...(url && index ? { alternates: { canonical: url } } : {}),
     robots: { index, follow: true },
-    openGraph: { type: 'website', siteName: 'The Wandered', title, description, ...(url ? { url } : {}), locale: seoLocales[language], images: [image] },
-    twitter: { card: 'summary_large_image', title, description, images: [image] },
+    openGraph: { type: 'website', siteName: 'The Wandered', title, description, ...(url ? { url } : {}), locale: seoLocales[language], images: image ? [image] : [] },
+    twitter: { card: image ? 'summary_large_image' : 'summary', title, description, images: image ? [image] : [] },
   };
 }
 

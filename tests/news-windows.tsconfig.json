@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions":{"incremental":false,"jsx":"react-jsx","plugins":[]},
+  "include":["./news-windows.d.ts","../src/services/travelWindows.ts","../src/app/travel-news/TravelWindows.tsx"]
+}

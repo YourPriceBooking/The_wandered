@@ -22,9 +22,11 @@ export const updatesPath = '/travel-resources#travel-news-trends';
 export const newsDate = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
 export function heroImage({ photo }: TravelStory) {
-  if (!hasNewsPhoto(photo)) {
+  if (!photo) return;
+  if (!photo.src.startsWith('/travel-news/')) {
     return { url: siteUrl + photo.src, alt: photo.alt, width: 1200, height: 630, type: 'image/png' };
   }
+  if (!hasNewsPhoto(photo)) return;
   if (newsCover(photo)) {
     return { url: siteUrl + photo.src, alt: photo.alt, width: photo.width, height: photo.height, type: 'image/webp' };
   }
@@ -66,7 +68,7 @@ export function reportSchema({ story, actions, description, references = [] }: N
     '@context': 'https://schema.org', '@type': story.format === 'guide' ? 'Article' : 'NewsArticle', '@id': url + '#article',
     url, headline: story.title, description,
     ...(hasNewsPhoto(story.photo) && {
-      image: [newsCover(story.photo) ? photoSchema(story.photo, siteUrl) : heroImage(story).url],
+      image: [newsCover(story.photo) ? photoSchema(story.photo, siteUrl) : heroImage(story)!.url],
     }),
     articleSection: story.category, inLanguage: 'en', datePublished: story.published,
     author: { '@type': 'Organization', name: 'The Wandered', url: siteUrl + editorialUrl }, publisher,

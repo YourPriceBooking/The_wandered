@@ -1,0 +1,110 @@
+[
+  {
+    "story": {
+      "id": "yosemite-national-park-reopens-following-winter-storm-closure-2d05b86ce8",
+      "title": "Yosemite National Park reopens after winter storm closure",
+      "summary": "Yosemite National Park reopened at 1 p.m. Pacific time on December 31 after a temporary closure caused by severe winter weather. Most visitor services were scheduled to resume, but winter driving conditions and road closures can still affect trips.",
+      "country": "United States",
+      "category": "National Parks",
+      "published": "2027-01-01",
+      "through": "2027-01-01",
+      "format": "news",
+      "aiDrafted": false,
+      "autoPublished": false,
+      "source": {
+        "name": "National Park Service",
+        "href": "https://www.nps.gov/yose/learn/news/yosemite-national-park-reopens-following-winter-storm-closure.htm",
+        "date": "2026-12-31",
+        "updated": false
+      },
+      "photo": {
+        "provider": "illustration",
+        "src": "/travel-news/covers/park.webp",
+        "width": 1200,
+        "height": 675,
+        "credit": "The Wandered",
+        "href": "/authors#travel-news-policy",
+        "alt": "AI illustration of a river winding through a mountain valley.",
+        "caption": "An illustration of a river winding through a mountain valley."
+      },
+      "links": [
+        {
+          "kind": "weather",
+          "label": "Check your local forecast",
+          "href": "/global-weather"
+        }
+      ]
+    },
+    "details": {
+      "description": "Yosemite reopened December 31 after a winter storm. Check park road closures, winter driving conditions and visitor services before traveling.",
+      "sections": [
+        {
+          "heading": "Check which roads are available",
+          "paragraphs": [
+            "At the January 1 review, the National Park Service listed Hetch Hetchy Road as closed. Tioga Road and Glacier Point Road beyond Badger Pass are closed for the winter season. The park reopening does not mean every road is clear. Approach highways outside park boundaries have their own conditions and may be affected by weather or debris."
+          ]
+        },
+        {
+          "heading": "Plan your visit before leaving",
+          "paragraphs": [
+            "Before driving, consult Yosemite’s current conditions and Caltrans highway reports, and confirm any tire chain requirements for your route. Check whether your accommodation and planned services are operating. Give yourself time for changes in weather and road access, especially if your trip includes higher elevations. Yosemite Valley shuttle services and the welcome center were among the services expected to resume."
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "story": {
+      "id": "introduction-of-bus-service-968-e992fbdd99",
+      "title": "Singapore’s new bus service 968 will connect Woodlands MRT stations from January 31",
+      "summary": "SMRT will introduce bus service 968 on Sunday, January 31, 2027. The new service from Woodlands Temporary Bus Interchange will improve connections to Woodlands North, Admiralty and Woodlands South MRT stations, including access to the future RTS Link station.",
+      "country": "Singapore",
+      "category": "Destinations",
+      "published": "2027-01-01",
+      "through": "2027-01-12",
+      "format": "news",
+      "aiDrafted": false,
+      "autoPublished": false,
+      "source": {
+        "name": "SMRT Singapore",
+        "href": "https://www.smrt.com.sg/news-publications/newsroom/service-announcements/introduction-of-bus-service-968/",
+        "date": "2026-12-30",
+        "updated": false
+      },
+      "photo": {
+        "provider": "illustration",
+        "src": "/travel-news/covers/bus.webp",
+        "width": 1200,
+        "height": 675,
+        "credit": "The Wandered",
+        "href": "/authors#travel-news-policy",
+        "alt": "AI illustration of a bus on a tree-lined city street.",
+        "caption": "An illustration of a bus on a tree-lined city street."
+      },
+      "links": [
+        {
+          "kind": "weather",
+          "label": "Check your local forecast",
+          "href": "/global-weather"
+        }
+      ]
+    },
+    "details": {
+      "description": "Singapore’s bus service 968 starts January 31, 2027, linking Woodlands Temporary Bus Interchange with three MRT stations and the future RTS Link terminal.",
+      "sections": [
+        {
+          "heading": "New connections around Woodlands",
+          "paragraphs": [
+            "The service is designed to provide more connections in northern Singapore. Travelers heading to Woodlands North can plan journeys via the existing MRT network or the new bus route once service begins. The Land Transport Authority also lists an amendment to bus service 856 taking effect on January 31. Check the operator’s route information for the correct boarding stop and service hours before traveling."
+          ]
+        },
+        {
+          "heading": "What it means for Malaysia-bound travelers",
+          "paragraphs": [
+            "The bus launch is separate from the opening of the Johor Bahru–Singapore RTS Link. The authorities have targeted February 2027 for cross-border train operations, but the January 31 bus start is not an announcement of the rail opening date. Until the RTS Link is in service, travelers should check existing cross-border transport options and official immigration requirements."
+          ]
+        }
+      ]
+    }
+  }
+]

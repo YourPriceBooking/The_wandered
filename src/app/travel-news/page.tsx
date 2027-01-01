@@ -10,6 +10,7 @@ import PlanYourTrip from '../travel-resources/components/PlanYourTrip';
 import ArchiveList, { ArchiveFilters } from './ArchiveList';
 import { ReportLink } from './NewsLinks';
 import Trail from './Trail';
+import TravelWindows from './TravelWindows';
 import { CardCredit, CardPhoto, Cover } from './NewsPhoto';
 import s from './News.module.scss';
 import a from './Archive.module.scss';
@@ -41,7 +42,7 @@ export async function generateMetadata({ searchParams }: Props) {
 }
 
 export default async function TravelNewsPage({ searchParams }: Props) {
-  const { items, filter, categories, name, path, description, cards, rows, page, start, remaining } =
+  const { items, filter, categories, name, path, description, cards, rows, page, start, remaining, active } =
     await readArchive(searchParams.category, searchParams.page);
   const features = cards.map((story, i) => (
     <li key={story.id}>
@@ -76,6 +77,7 @@ export default async function TravelNewsPage({ searchParams }: Props) {
         </div>
         <a href={updatesPath}>Latest official updates <span aria-hidden="true">→</span></a>
       </header>
+      {page === 1 && (filter === 'All News' || filter === 'Travel Alerts') && <TravelWindows items={active} />}
       <ArchiveFilters filter={filter} categories={categories} />
       {page > 1 && (
         <a className={a.previous} href={archiveHref(filter, page - 1)} rel="prev">← Newer stories</a>
