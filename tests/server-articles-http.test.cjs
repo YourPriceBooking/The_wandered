@@ -871,6 +871,10 @@ test('Travel News HTML, archive links and structured data agree on each slice wi
       entries.forEach((entry, n) => {
         assert.equal(entry.position, n + 1);
         assert.equal(links[n].querySelector(i === 1 && n < 11 ? 'h2' : 'h3').textContent, entry.name);
+        if (expected[n].id === 'badwater-road-december-2026') {
+          assert.equal(entry.name, 'All Death Valley park roads closed as of January 2, 2027');
+          assert.doesNotMatch(links[n].textContent, /Death Valley reopens/);
+        }
         assert.equal(links[n].querySelector('strong').textContent.endsWith('· Guide'), expected[n].format === 'guide');
         assert.equal(entry.url ?? entry.item?.url ?? entry.item, new URL(links[n].getAttribute('href'), newsHome).href);
       });
@@ -953,18 +957,37 @@ for (const story of publishedNews) {
       assert.match(d.querySelector('body > footer').textContent, /No claim to original U.S. Government works/);
       assert.deepEqual(schema.citation.map(c => c.url).sort(),
         links.filter(link => link.closest('aside') && link.href.startsWith('https://')).map(link => link.href).sort());
-      const closure = article.querySelector('[role="note"][aria-label="Badwater Road closure"]');
+      const closure = article.querySelector('[role="note"][aria-label="Death Valley road closures"]');
       if (story.id === 'badwater-road-december-2026') {
         assert.ok(closure);
         assert.equal(article.querySelector('header').nextElementSibling, closure);
-        assert.equal(closure.querySelector('time').dateTime, '2027-01-01');
-        assert.match(closure.textContent, /January 1, 2027/);
-        assert.match(closure.textContent, /flooding closed Badwater Road again/);
-        assert.equal(closure.querySelector('a').href,
-          'https://www.nps.gov/deva/planyourvisit/conditions.htm#npmap_4280097e-4545-4e0e-bf36-5f5129b007e7');
+        assert.equal(closure.querySelector('time').dateTime, '2027-01-02T10:26:00-08:00');
+        assert.match(closure.textContent, /January 2, 2027, 10:26 a.m. PT/);
+        assert.match(closure.textContent, /all park roads were closed/);
+        assert.match(closure.textContent, /shelter in place/);
+        assert.match(closure.textContent, /Badwater Road closed again on January 1/);
+        const caltrans = 'https://roads.dot.ca.gov/?roadnumber=190';
+        assert.deepEqual([...closure.querySelectorAll('a')].map(a => a.href), [
+          'https://www.nps.gov/deva/planyourvisit/conditions.htm#npmap_4280097e-4545-4e0e-bf36-5f5129b007e7',
+          caltrans,
+        ]);
+        assert.match(story.summary, /State Route 190 was closed between US 395 and SR 127/);
+        assert.ok(d.title.includes('All Death Valley park roads closed as of January 2, 2027'));
+        assert.match(schema.description, /January 2, 2027.*all roads in Death Valley National Park closed/);
+        assert.equal(d.querySelector('meta[name="description"]').content, schema.description);
+        assert.equal(d.querySelector('meta[name="twitter:title"]').content, d.title);
+        assert.equal(d.querySelector('meta[name="twitter:description"]').content, schema.description);
         assert.equal(schema.datePublished, '2026-12-26');
-        assert.equal(schema.citation[1].dateModified, '2026-12-17');
-        assert.ok(article.querySelector('aside time[datetime="2026-12-17"]'));
+        assert.equal(schema.dateModified, '2027-01-02');
+        assert.equal(d.querySelector('meta[property="article:published_time"]').content, schema.datePublished);
+        assert.equal(d.querySelector('meta[property="article:modified_time"]').content, schema.dateModified);
+        assert.equal(schema.citation[0].url, 'https://www.nps.gov/deva/learn/news/12-9-2026.htm');
+        assert.equal(schema.citation[1].dateModified, '2027-01-02');
+        assert.ok(schema.citation.some(ref => ref.url === caltrans));
+        assert.ok(article.querySelector('aside time[datetime="2027-01-02"]'));
+        assert.match(article.textContent, /Original report from December 26, 2026/);
+        assert.match(article.textContent, /crews had reopened the first 17 miles of Badwater Road/);
+        assert.match(article.textContent, /December 17 report still listed the southern section to Shoshone as closed/);
       } else {
         assert.equal(closure, null);
       }

@@ -6,6 +6,7 @@ import { siteUrl } from '@/utils/articleUrl';
 import { publisher } from '@/utils/structuredData';
 
 export type Details = {
+  modified?: string;
   description: string;
   sections: { heading: string; paragraphs: string[] }[];
   references?: { label: string; href: string }[];
@@ -61,7 +62,7 @@ export function archiveSchema(stories: TravelStory[], path = archivePath, name =
   };
 }
 
-export function reportSchema({ story, actions, description, references = [] }: NonNullable<ReturnType<typeof getReport>>) {
+export function reportSchema({ story, actions, description, modified, references = [] }: NonNullable<ReturnType<typeof getReport>>) {
   const url = siteUrl + newsHref(story);
   const source = story.source;
   return {
@@ -71,6 +72,7 @@ export function reportSchema({ story, actions, description, references = [] }: N
       image: [newsCover(story.photo) ? photoSchema(story.photo, siteUrl) : heroImage(story)!.url],
     }),
     articleSection: story.category, inLanguage: 'en', datePublished: story.published,
+    ...(modified && { dateModified: modified }),
     author: { '@type': 'Organization', name: 'The Wandered', url: siteUrl + editorialUrl }, publisher,
     isPartOf: { '@type': 'CollectionPage', '@id': archiveUrl },
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },

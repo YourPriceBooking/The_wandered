@@ -48,6 +48,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     authors: [{ name: 'The Wandered', url: author }],
     openGraph: {
       ...common.openGraph, type: 'article', authors: [author], publishedTime: story.published, section: story.category,
+      ...(report.modified && { modifiedTime: report.modified }),
     },
   };
 }
@@ -79,14 +80,18 @@ export default async function TravelReport({ params, searchParams }: Props) {
           </p>
         </header>
         {id === 'badwater-road-december-2026' && (
-          <p className={s.warning} role="note" aria-label="Badwater Road closure">
-            <strong>Road closure · <time dateTime="2027-01-01">January 1, 2027</time>.</strong>{' '}
-            The National Park Service reported that flooding closed Badwater Road again after the December
-            reopening described below. Check the{' '}
+          <p className={s.warning} role="note" aria-label="Death Valley road closures">
+            <strong>Flooding · <time dateTime="2027-01-02T10:26:00-08:00">January 2, 2027, 10:26 a.m. PT</time>.</strong>{' '}
+            The National Park Service reported that all park roads were closed and advised visitors already
+            in the park to shelter in place. Badwater Road closed again on January 1. The December travel
+            advice below predates these closures. For current conditions, check the{' '}
             <ResourceLink story={subject} link={{
-              kind: 'source', label: 'current NPS road status map',
+              kind: 'source', label: 'NPS road status map',
               href: 'https://www.nps.gov/deva/planyourvisit/conditions.htm#npmap_4280097e-4545-4e0e-bf36-5f5129b007e7',
-            }} /> before you travel.
+            }} /> and{' '}
+            <ResourceLink story={subject} link={{
+              kind: 'source', label: 'Caltrans SR 190 report', href: 'https://roads.dot.ca.gov/?roadnumber=190',
+            }} />.
           </p>
         )}
         {archived && (

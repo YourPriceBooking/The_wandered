@@ -86,15 +86,16 @@ export const travelNews: TravelStory[] = [
   {
     published: '2026-12-26', format: 'news', aiDrafted: true,
     id: 'badwater-road-december-2026', category: 'National Parks', country: 'United States',
-    title: sources['badwater-road-december-2026'].title,
-    summary: 'On December 9, 2026, Death Valley National Park announced that crews had reopened the first 17 miles of Badwater Road, restoring access to Badwater Basin. The park’s December 17 report still listed the southern section to Shoshone as closed. Check the latest road map before planning a through trip and park only in designated lots.',
+    // The shared source inventory identifies the December release. This report has a later safety update.
+    title: 'All Death Valley park roads closed as of January 2, 2027',
+    summary: 'The National Park Service reported on January 2 that flooding had closed all roads in Death Valley National Park, including Badwater Road. Caltrans also reported that State Route 190 was closed between US 395 and SR 127 in Inyo County. The December reopening had covered only the first 17 miles of Badwater Road.',
     source: { name: 'National Park Service', date: '2026-12-09', href: sources['badwater-road-december-2026'].href },
     through: '2027-01-02',
     photo: {
       src: '/travel-news/badwater.webp', alt: 'Mountains reflected in a shallow lake on the Badwater Basin salt flats.',
       credit: 'National Park Service, 2026 · Public domain', href: 'https://www.nps.gov/deva/learn/news/images/Baadwater-Basin-with-water-12-06-26.jpg',
     },
-    links: [{ kind: 'source', label: 'Check Death Valley road closures', sourceUpdated: '2026-12-17', href: sources['badwater-road-december-2026'].actions[0] }],
+    links: [{ kind: 'source', label: 'Check Death Valley road closures', sourceUpdated: '2027-01-02', href: sources['badwater-road-december-2026'].actions[0] }],
   },
   {
     published: '2026-12-26', format: 'news', aiDrafted: true,
