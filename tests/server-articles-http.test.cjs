@@ -1902,6 +1902,21 @@ test('Blog API publication and withdrawal update article, feed, archive and site
       assert.equal(response.status, 308, from);
       assert.equal(response.headers.get('location'), slug, from);
     }
+    const unicodeTitle = 'Pittsburgh adds a weekend flight to 東京';
+    const unicodePath = '/travel-news/pittsburgh-adds-a-weekend-flight-to-' + encodeURIComponent('東京');
+    publication.story.title = unicodeTitle;
+    const moved = await fetch(base + oldPath, { redirect: 'manual' });
+    assert.equal(moved.status, 308);
+    assert.equal(moved.headers.get('location'), unicodePath);
+    const unicode = await page(unicodePath);
+    try {
+      assert.equal(unicode.response.status, 200);
+      assert.equal(unicode.response.redirected, false);
+      const d = unicode.dom.window.document;
+      assert.equal(d.querySelector('h1').textContent, unicodeTitle);
+      assert.equal(d.querySelector('link[rel="canonical"]').href, new URL(unicodePath, newsHome).href);
+    } finally { unicode.dom.window.close(); }
+    publication.story.title = title;
     await checkVisibility(true);
     publication.story.photo = {
       provider: 'illustration', src: '/travel-news/photos/' + 'ac'.repeat(32) + '.webp',

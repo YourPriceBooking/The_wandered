@@ -17,7 +17,11 @@ import s from '../News.module.scss';
 
 type Props = { params: { slug: string }; searchParams: Record<string, string | string[] | undefined> };
 
-const readReport = cache(async (slug: string, hasQuery: boolean) => {
+const readReport = cache(async (segment: string, hasQuery: boolean) => {
+  // The App Router can pass a percent-encoded place name. Compare decoded
+  // text with the headline and encode only when constructing the public URL.
+  let slug: string;
+  try { slug = decodeURIComponent(segment); } catch { notFound(); }
   const inventory = await readEdition();
   const report = getReport(withoutAttribution(slug), inventory.now, inventory);
   // A temporary upstream outage cannot establish that a published URL was withdrawn.
