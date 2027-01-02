@@ -71,6 +71,17 @@ export default async function TravelReport({ params }: Props) {
             )}
           </p>
         </header>
+        {id === 'badwater-road-december-2026' && (
+          <p className={s.warning} role="note" aria-label="Badwater Road closure">
+            <strong>Road closure · <time dateTime="2027-01-01">January 1, 2027</time>.</strong>{' '}
+            The National Park Service reported that flooding closed Badwater Road again after the December
+            reopening described below. Check the{' '}
+            <ResourceLink story={subject} link={{
+              kind: 'source', label: 'current NPS road status map',
+              href: 'https://www.nps.gov/deva/planyourvisit/conditions.htm#npmap_4280097e-4545-4e0e-bf36-5f5129b007e7',
+            }} /> before you travel.
+          </p>
+        )}
         {archived && (
           <p className={s.warning}>
             <strong>From the archive.</strong> Dates, offers and conditions may have changed. Check the
