@@ -11,7 +11,7 @@ export default function Trail({ story, section }: { story?: TravelStory; section
     { name: 'Home', url: siteUrl + '/' },
     { name: 'Travel News', url: archiveUrl },
     ...(section ? [{ name: section.name, url: siteUrl + section.path }] : []),
-    ...(story ? [{ name: story.title, url: siteUrl + newsHref(story.id) }] : []),
+    ...(story ? [{ name: story.title, url: siteUrl + newsHref(story) }] : []),
   ];
   return (
     <nav aria-label="Breadcrumbs" className={s.trail}>

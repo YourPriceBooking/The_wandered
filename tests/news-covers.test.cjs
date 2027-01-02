@@ -147,9 +147,13 @@ test('Port Everglades keeps one report, licensed context, hero, social images, a
   assert.equal(report.story.published, local.story.published);
   assert.deepEqual(structuredClone(report.sections), structuredClone(local.sections));
   assert.deepEqual({ ...report.story.photo }, ship);
+  const slug = 'port-everglades-upgrades-terminal-18-for-legend-of-the-seas';
+  assert.equal(news.newsHref(report.story), '/travel-news/' + slug);
+  assert.equal(archive.getReport(slug, clock, edition).story.id, port.id);
+  assert.equal(archive.reportSchema(report).url, 'https://www.thewandered.com/travel-news/' + slug);
   const image = archive.heroImage(report.story);
   const { pageMetadata } = load('src/utils/seoMetadata.ts');
-  const tags = pageMetadata({ title: port.title, description: report.description, path: news.newsHref(port.id), image });
+  const tags = pageMetadata({ title: port.title, description: report.description, path: news.newsHref(report.story), image });
   for (const alt of [image, tags.openGraph.images[0], tags.twitter.images[0]]) {
     assert.equal(alt.url, 'https://www.thewandered.com' + ship.src);
     assert.equal(alt.alt, ship.alt);
@@ -171,6 +175,7 @@ test('Port Everglades keeps one report, licensed context, hero, social images, a
   });
   const first = await readNewsPage({ page: 1, filter: 'All News' });
   const card = first.cards.find(c => c.id === port.id);
+  assert.equal(news.newsHref(card), '/travel-news/' + slug);
   assert.equal(card.covers.length, 1);
   assert.deepEqual({ ...card.covers[0] }, ship);
   assert.equal(archive.heroImage(local.story), undefined);

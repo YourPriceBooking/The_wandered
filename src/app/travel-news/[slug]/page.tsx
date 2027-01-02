@@ -1,13 +1,13 @@
 import { cache } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import StructuredData from '@/components/StructuredData/StructuredData';
 import { siteUrl } from '@/utils/articleUrl';
-import { readEdition } from '@/services/newsEdition';
+import { readEdition, withoutAttribution } from '@/services/newsEdition';
 import { resolveReading } from '@/services/newsReading';
 import { readingTip } from '@/utils/newsTools';
 import { coverChoices } from '@/utils/newsCovers';
-import { newsHref, newsPolicyPath, storyLabel } from '@/utils/travelNews';
+import { newsHref, newsPolicyPath, newsSlug, storyLabel } from '@/utils/travelNews';
 import { editorialUrl, getReport, heroImage, newsDate, reportSchema, updatesPath } from '@/utils/newsArchive';
 import { pageMetadata } from '@/utils/seoMetadata';
 import { ArchiveLink, ReportLink, ResourceLink, StoryLink } from '../NewsLinks';
@@ -15,25 +15,28 @@ import Trail from '../Trail';
 import { CardCredit, CardPhoto, Cover, ReportPhoto } from '../NewsPhoto';
 import s from '../News.module.scss';
 
-type Props = { params: { slug: string } };
+type Props = { params: { slug: string }; searchParams: Record<string, string | string[] | undefined> };
 
-const readReport = cache(async (slug: string) => {
+const readReport = cache(async (slug: string, hasQuery: boolean) => {
   const inventory = await readEdition();
-  const report = getReport(slug, inventory.now, inventory);
+  const report = getReport(withoutAttribution(slug), inventory.now, inventory);
   // A temporary upstream outage cannot establish that a published URL was withdrawn.
-  if (!report && !inventory.complete && /^[a-z0-9-]{1,64}-[a-f0-9]{10}$/.test(slug)) {
+  if (!report && !inventory.complete) {
     throw new Error('Travel News is temporarily unavailable.');
   }
+  // Resolve against the published inventory first. Never redirect withdrawn
+  // IDs or copy an incoming query into a public article URL.
+  if (report && (slug !== newsSlug(report.story) || hasQuery)) permanentRedirect(newsHref(report.story));
   return report;
 });
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const report = await readReport(params.slug);
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const report = await readReport(params.slug, Object.keys(searchParams).length > 0);
   if (!report) notFound();
   const { story, description } = report;
   const author = siteUrl + editorialUrl;
   const common = pageMetadata({
-    title: story.title, description, path: newsHref(story.id), image: heroImage(story),
+    title: story.title, description, path: newsHref(story), image: heroImage(story),
   });
   return {
     ...common,
@@ -45,12 +48,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function TravelReport({ params }: Props) {
-  const report = await readReport(params.slug);
+export default async function TravelReport({ params, searchParams }: Props) {
+  const report = await readReport(params.slug, Object.keys(searchParams).length > 0);
   if (!report) notFound();
   const { story, actions, sections, references, related } = report;
   const { id, title, category, country, published, source, archived } = story;
-  const subject = { id, category };
+  const subject = { id, slug: story.slug, category };
   const hero = heroImage(story);
   const reading = await resolveReading(report);
   const tip = readingTip(story, actions, sections);
@@ -137,7 +140,7 @@ export default async function TravelReport({ params }: Props) {
           {related.map(item => (
             <li key={item.id}>
               <Cover choices={coverChoices(item)}>
-                <ReportLink story={{ id: item.id, category: item.category }} origin="related">
+                <ReportLink story={{ id: item.id, slug: item.slug, category: item.category }} origin="related">
                   <CardPhoto placement="card" />
                   <div className={s.kicker}><strong>{storyLabel(item)}</strong><span>{item.archived ? 'Archive' : item.country}</span></div>
                   <h3>{item.title}</h3>

@@ -287,7 +287,7 @@ test('a later photo update preserves the report and uses one licensed hero for s
     assert.deepEqual({ ...report.story.photo }, photo);
     const image = archive.heroImage(report.story);
     assert.deepEqual({ ...image }, { url: source + photo.src, width: 1200, height: 675, type: 'image/webp', alt: photo.alt });
-    const metadata = pageMetadata({ title: story.title, description: report.description, path: news.newsHref(story.id), image });
+    const metadata = pageMetadata({ title: story.title, description: report.description, path: news.newsHref(report.story), image });
     assert.equal(metadata.openGraph.images[0].url, image.url);
     assert.equal(metadata.twitter.images[0].url, image.url);
     const [linked] = archive.reportSchema(report).image;
@@ -595,7 +595,7 @@ test('Yosemite and SMRT 968 stay text-only for old placeholders, missing and inv
       assert.equal(covers.coverChoices(report.story).length, 0);
       assert.equal(archive.reportSchema(report).image, undefined);
       const metadata = pageMetadata({ title: report.story.title, description: report.description,
-        path: news.newsHref(report.story.id), image: archive.heroImage(report.story) });
+        path: news.newsHref(report.story), image: archive.heroImage(report.story) });
       assert.equal(metadata.openGraph.images.length, 0);
       assert.equal(metadata.twitter.images.length, 0);
       assert.equal(metadata.twitter.card, 'summary');
@@ -627,5 +627,56 @@ test('reviewed archive WebPs are bound to their exact story ID, source, rights a
     assert.equal(await get({ src: pin.src, provider: 'illustration' }), null);
     const replacement = await get({ ...approvedPhoto });
     assert.equal(replacement.src, approvedPhoto.src);
+  }
+});
+
+test('published headline owns the public URL while old ID, dates and source stay intact', async () => {
+  for (const [title, slug] of [
+    ['Singapore’s bus 968 starts January 31', 'singapores-bus-968-starts-january-31'],
+    ['Montréal–Québec: New Year’s trains in 2027', 'montreal-quebec-new-years-trains-in-2027'],
+    ['Weekend flights to Sample Bay — Chat_GPT', 'weekend-flights-to-sample-bay'],
+    ['Weekend flights to Sample Bay via ChatGPT.com', 'weekend-flights-to-sample-bay'],
+    ['Weekend flights to Sample Bay ?utm_source=ChatGPT.com', 'weekend-flights-to-sample-bay'],
+    ['Weekend flights to Sample Bay — 東京', 'weekend-flights-to-sample-bay-東京'],
+  ]) {
+    const row = { ...publication, story: { ...story, title, slug: '../bad?ref=untrusted' } };
+    const edition = await inventory(async () => [row])(now);
+    const report = archive.getReport(slug, now, edition);
+    assert.equal(report.story.id, story.id);
+    assert.equal(report.story.title, title);
+    assert.equal(report.story.published, story.published);
+    assert.equal(report.story.source.href, story.source.href);
+    assert.ok(report.related.every(other => other.id !== story.id));
+    const path = '/travel-news/' + encodeURIComponent(slug);
+    assert.equal(news.newsHref(archive.getReport(story.id, now, edition).story), path);
+    const url = 'https://www.thewandered.com' + path;
+    assert.equal(archive.reportSchema(report).url, url);
+    assert.equal(archive.archiveSchema([report.story]).mainEntity.itemListElement[0].url, url);
+    const part = news.newsSection([report.story], 'https://www.thewandered.com/travel-resources').hasPart[0];
+    assert.equal(part.url, url);
+    assert.ok(part['@id'].endsWith('#news-' + slug));
+    assert.equal(archive.getReport(slug, new Date('2027-01-01T12:00:00Z'), edition).story.archived, true);
+  }
+});
+
+test('headline collisions keep distinct destinations across API order and protect handwritten paths', async () => {
+  const row = (path, title) => {
+    const href = 'https://blueskypit.com/' + path + '/';
+    return { story: { ...story, id: storyId(href), title, source: { ...story.source, href } }, details };
+  };
+  const first = row('alpha', 'New service to Montréal!');
+  const second = row('beta', 'New service to Montreal');
+  const other = row('another', 'Badwater Road December 2026');
+  for (const batch of [[first, second, other], [other, second, first]]) {
+    const edition = await inventory(async () => batch)(now);
+    const paths = new Set(edition.stories.map(news.newsHref));
+    assert.equal(paths.size, edition.stories.length);
+    for (const item of batch) {
+      const { slug } = archive.getReport(item.story.id, now, edition).story;
+      assert.doesNotMatch(slug, /-[0-9a-f]{10}$|chat[-_]?gpt|[?#]/i);
+      assert.equal(archive.getReport(slug, now, edition).story.id, item.story.id);
+    }
+    assert.equal(archive.getReport('new-service-to-montreal', now, edition).story.id, first.story.id);
+    assert.equal(archive.getReport('badwater-road-december-2026', now, edition).story.id, 'badwater-road-december-2026');
   }
 });

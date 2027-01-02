@@ -149,7 +149,7 @@ export default function ArchiveList({ initial, start, filter, page }: NewsAddres
           <ol ref={list} id="archive-rows" start={start + 1} aria-busy={busy}>
             {feed.rows.map(item => (
               <li key={item.id}>
-                <ReportLink story={{ id: item.id, category: item.category }} origin="archive">
+                <ReportLink story={item} origin="archive">
                   <time dateTime={item.published}>{date.format(new Date(item.published))}</time>
                   <div>
                     <h3>{item.title}</h3>

@@ -13,7 +13,7 @@ const post = {
 };
 const now = new Date('2026-12-30T12:00:00.000Z');
 const paragraph = 'For views of the Statue of Liberty, take the Staten Island Ferry in New York City.';
-const story = { id: 'news-test-0123456789', category: 'Destinations', autoPublished: true, archived: false, country: 'United States' };
+const story = { id: 'news-test-0123456789', slug: 'clean-headline', category: 'Destinations', autoPublished: true, archived: false, country: 'United States' };
 const report = { story, actions: [], reading, sections: [{ heading: 'New York Harbor', paragraphs: [
   'The route takes you across New York Harbor.', paragraph,
 ] }] };
@@ -77,7 +77,7 @@ test('withdrawn, stale, mismatched, redirected or unavailable CMS stories leave 
 
 test('story analytics preserve native click behavior and pass only public paths', () => {
   const calls = [];
-  const { newsLink } = load('src/utils/trackNews.ts', { require: () => ({
+  const { newsLink } = load('src/utils/trackNews.ts', { require: id => id === '@/utils/travelNews' ? load('src/utils/travelNews.ts') : ({
     sendGAEvent: (type, name, fields) => calls.push([type, name, { ...fields }]),
   }) });
   const handlers = newsLink(story, 'article', reading.path);
@@ -87,6 +87,6 @@ test('story analytics preserve native click behavior and pass only public paths'
   handlers.onAuxClick({ type: 'auxclick', button: 1 });
   newsLink(story, 'article', reading.path + '?private=1').onClick({ type: 'click', button: 0 });
   assert.deepEqual(calls, Array(2).fill(['event', 'news_story_click', {
-    news_path: '/travel-news/' + story.id, article_path: reading.path,
+    news_path: '/travel-news/clean-headline', article_path: reading.path,
   }]));
 });

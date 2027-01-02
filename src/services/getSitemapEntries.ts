@@ -31,7 +31,7 @@ export function staticSitemapEntries(stories = travelNews, now = new Date()): Me
   return [
     ...Object.values(listingCopy).map((copy) => ({ url: `${siteUrl}${copy.path}` })),
     ...['/private-policy', journalPath, newEpisodesPath, '/travel-resources', archivePath].map((path) => ({ url: `${siteUrl}${path}` })),
-    ...newsArchive(stories, now).map(story => ({ url: siteUrl + newsHref(story.id) })),
+    ...newsArchive(stories, now).map(story => ({ url: siteUrl + newsHref(story) })),
     ...Object.values(authorsPaths).map((path) => ({ url: `${siteUrl}${path}`, alternates: { languages: authorsAlternates } })),
     ...Object.values(resourcePaths).filter(path => path !== archivePath).map(path => ({ url: siteUrl + path })),
   ];

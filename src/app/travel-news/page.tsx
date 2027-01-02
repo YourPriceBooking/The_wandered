@@ -47,7 +47,7 @@ export default async function TravelNewsPage({ searchParams }: Props) {
   const features = cards.map((story, i) => (
     <li key={story.id}>
       <Cover choices={story.covers}>
-        <ReportLink origin="archive" story={{ id: story.id, category: story.category }}>
+        <ReportLink origin="archive" story={{ id: story.id, slug: story.slug, category: story.category }}>
           <CardPhoto placement={i < 2 ? 'feature' : i < FIRST_CARDS ? 'thumbnail' : 'card'} priority={i === 0} />
           <div>
             <div className={s.kicker}>

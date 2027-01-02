@@ -7,7 +7,7 @@ export const NEWS_BATCH = 50;
 
 export type NewsQuery = { category?: string | string[]; page?: string | string[] };
 export type NewsAddress = { filter: NewsFilter; page: number };
-export type NewsRow = Pick<TravelStory, 'id' | 'title' | 'category' | 'published'> & {
+export type NewsRow = Pick<TravelStory, 'id' | 'slug' | 'title' | 'category' | 'published'> & {
   label: string; archived: boolean; automatic: boolean;
 };
 export type RowBatch = { rows: NewsRow[]; remaining: number };

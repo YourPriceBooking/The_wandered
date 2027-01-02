@@ -3,7 +3,7 @@
 import { newsLink, newsNavigation } from '@/utils/trackNews';
 import { archivePath, newsHref, type NewsLink, type TravelStory } from '@/utils/travelNews';
 
-type Subject = Pick<TravelStory, 'id' | 'category'>;
+type Subject = Pick<TravelStory, 'id' | 'slug' | 'category'>;
 type Label = { children: React.ReactNode };
 
 export function ArchiveLink({ children }: Label) {
@@ -11,7 +11,7 @@ export function ArchiveLink({ children }: Label) {
 }
 
 export function ReportLink({ children, story, origin }: Label & { story: Subject; origin: 'related' | 'archive' }) {
-  return <a href={newsHref(story.id)} {...newsNavigation(origin, story)}>{children}</a>;
+  return <a href={newsHref(story)} {...newsNavigation(origin, story)}>{children}</a>;
 }
 
 export function StoryLink({ children, story, href }: Label & { story: Subject; href: string }) {

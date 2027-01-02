@@ -1,17 +1,17 @@
 import { sendGAEvent } from '@next/third-parties/google';
-import type { NewsFilter, NewsLink, TravelStory } from '@/utils/travelNews';
+import { newsHref, type NewsFilter, type NewsLink, type TravelStory } from '@/utils/travelNews';
 
 export function trackNews(event: 'news_view' | 'news_filter' | 'news_show_more' | 'news_more_official' | 'news_archive_filter', category: NewsFilter) {
   sendGAEvent('event', event, { tool: 'news', news_category: category });
 }
 
 // Keep keyboard, modified and middle clicks native. Only editorial values go into events.
-export function newsLink(story: Pick<TravelStory, 'id' | 'category'>, kind: NewsLink['kind'] | 'official' | 'article', href: string, origin?: 'article') {
+export function newsLink(story: Pick<TravelStory, 'id' | 'slug' | 'category'>, kind: NewsLink['kind'] | 'official' | 'article', href: string, origin?: 'article') {
   function follow(event: React.MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
     if (kind === 'article') {
       if (/^[a-z0-9-]+$/.test(story.id) && /^\/(?:[a-z0-9-]+\/)?[a-z0-9-]+$/.test(href)) {
-        sendGAEvent('event', 'news_story_click', { news_path: '/travel-news/' + story.id, article_path: href });
+        sendGAEvent('event', 'news_story_click', { news_path: newsHref(story), article_path: href });
       }
       return;
     }

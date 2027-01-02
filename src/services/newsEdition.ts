@@ -170,6 +170,33 @@ function keys(story: TravelStory) {
   return ['id:' + story.id, ...sources.flatMap(link => identity(link.href, story.title))];
 }
 
+// Do not project the publisher's slug, URL hash or a client-supplied slug.
+// Keep meaningful numbers (route 968, Terminal 18) from our published title.
+export function withoutAttribution(slug: string) {
+  return slug.replace(/(?:[-_](?:(?:utm[-_]source|source|via|by|from)[-_])?chat[-_]?gpt(?:[._-]com)?)+$/i, '');
+}
+
+function headlineSlug(title: string) {
+  return withoutAttribution(words(title).replaceAll(' ', '-'));
+}
+
+function assignSlugs(stories: TravelStory[]) {
+  const reserved = new Set(stories.map(story => story.id));
+  // Never mutate the checked-in stories. The oldest story keeps its address
+  // on collisions, regardless of API order, filters or page boundaries.
+  const reports = stories.slice(travelNews.length).sort((a, b) =>
+    a.published.localeCompare(b.published) || a.source.href.localeCompare(b.source.href));
+  for (const story of reports) {
+    const publisher = headlineSlug(story.source.name);
+    const title = headlineSlug(story.title) || publisher;
+    let slug = title;
+    if (reserved.has(slug)) slug = title + '-from-' + publisher;
+    while (reserved.has(slug)) slug += '-update';
+    reserved.add(slug);
+    story.slug = slug;
+  }
+}
+
 // One request supplies both the published stories and the official notices.
 // Page loaders memoize this edition for metadata and HTML within a request.
 export async function readEdition(now = new Date()) {
@@ -189,6 +216,7 @@ export async function readEdition(now = new Date()) {
       stories.push(entry.story);
       reports[entry.story.id] = entry.details;
     }
+    assignSlugs(stories);
     return { now, stories, details: reports, snapshot, complete };
   } catch {
     console.error('Travel News could not read published reports');
