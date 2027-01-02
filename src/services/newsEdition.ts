@@ -180,13 +180,27 @@ function headlineSlug(title: string) {
   return withoutAttribution(words(title).replaceAll(' ', '-'));
 }
 
+// Snapshot of API reports already linked on 2027-01-02. Keep these exact
+// public paths through edits, withdrawal and restoration. A later publication
+// can share their publication date, so a date cutoff would be ambiguous.
+const existingNewsPaths = new Set([
+  'yosemite-national-park-reopens-following-winter-storm-closure-2d05b86ce8',
+  'introduction-of-bus-service-968-e992fbdd99',
+  'port-everglades-has-strong-fiscal-year-with-new-cruise-and-cargo-26a8656297',
+  'to-drone-shows-or-cherry-drops-ride-free-on-trimet-this-new-year-acf65f4a75',
+  'hyatt-regency-penang-opens-in-the-northern-peninsular-of-malaysi-70c7a58d2e',
+  'vashon-will-return-to-seven-day-a-week-water-taxi-service-in-spr-2f19d7e073',
+]);
+
 function assignSlugs(stories: TravelStory[]) {
-  const reserved = new Set(stories.map(story => story.id));
+  const reserved = new Set(existingNewsPaths);
+  for (const story of stories) reserved.add(story.id);
   // Never mutate the checked-in stories. The oldest story keeps its address
   // on collisions, regardless of API order, filters or page boundaries.
   const reports = stories.slice(travelNews.length).sort((a, b) =>
     a.published.localeCompare(b.published) || a.source.href.localeCompare(b.source.href));
   for (const story of reports) {
+    if (existingNewsPaths.has(story.id)) continue;
     const publisher = headlineSlug(story.source.name);
     const title = headlineSlug(story.title) || publisher;
     let slug = title;

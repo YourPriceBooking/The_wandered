@@ -630,6 +630,40 @@ test('reviewed archive WebPs are bound to their exact story ID, source, rights a
   }
 });
 
+test('the six pre-existing API paths survive edits and restoration while a new same-day report gets a headline URL', async () => {
+  const existing = [
+    ['yosemite-national-park-reopens-following-winter-storm-closure-2d05b86ce8', 'National Park Service',
+      'https://www.nps.gov/yose/learn/news/yosemite-national-park-reopens-following-winter-storm-closure.htm'],
+    ['introduction-of-bus-service-968-e992fbdd99', 'SMRT Singapore',
+      'https://www.smrt.com.sg/news-publications/newsroom/service-announcements/introduction-of-bus-service-968/'],
+    ['port-everglades-has-strong-fiscal-year-with-new-cruise-and-cargo-26a8656297', 'Port Everglades',
+      'https://www.porteverglades.net/articles/post/port-everglades-has-strong-fiscal-year-2026/'],
+    ['to-drone-shows-or-cherry-drops-ride-free-on-trimet-this-new-year-acf65f4a75', 'TriMet',
+      'https://news.trimet.org/2026/12/to-drone-shows-or-cherry-drops-ride-free-on-trimet-this-new-years-eve/'],
+    ['hyatt-regency-penang-opens-in-the-northern-peninsular-of-malaysi-70c7a58d2e', 'Hyatt Newsroom',
+      'https://newsroom.hyatt.com/2026_12_29_Hyatt_Regency_Penang_Opens_In_Northern_Peninsular_Of_Malaysia'],
+    ['vashon-will-return-to-seven-day-a-week-water-taxi-service-in-spr-2f19d7e073', 'King County Metro',
+      'https://kingcountymetro.blog/2026/12/28/vashon-will-return-to-seven-day-a-week-water-taxi-service-in-spring-2027/'],
+  ].map(([id, name, href]) => ({
+    story: { ...story, id, title: 'Revised report from ' + name, source: { ...story.source, href, name } }, details,
+  }));
+  for (const rows of [existing, [], [...existing].reverse()]) {
+    const edition = await inventory(async () => [...rows, publication])(now);
+    assert.equal(edition.complete, true);
+    assert.equal(news.newsHref(archive.getReport(story.id, now, edition).story), '/travel-news/new-flights-out-of-pittsburgh');
+    for (const { story: original } of existing) {
+      const report = archive.getReport(original.id, now, edition);
+      if (!rows.length) {
+        assert.equal(report, undefined);
+        continue;
+      }
+      const path = '/travel-news/' + original.id;
+      assert.equal(news.newsHref(report.story), path);
+      assert.equal(archive.reportSchema(report).url, 'https://www.thewandered.com' + path);
+    }
+  }
+});
+
 test('published headline owns the public URL while old ID, dates and source stay intact', async () => {
   for (const [title, slug] of [
     ['Singapore’s bus 968 starts January 31', 'singapores-bus-968-starts-january-31'],
