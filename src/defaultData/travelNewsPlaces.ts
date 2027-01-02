@@ -46,8 +46,15 @@ export const placeDetails = {
     ],
   },
   'badwater-road-december-2026': {
-    description: 'Death Valley reopened 17 miles of Badwater Road after the December 2026 floods. See how to check the route to Shoshone and plan a trip from Furnace Creek.',
+    modified: '2027-01-02',
+    description: 'On January 2, 2027, NPS reported all roads in Death Valley National Park closed by flooding, including Badwater Road. Check the NPS map and Caltrans for SR 190.',
     sections: [
+      {
+        heading: 'Original report from December 26, 2026',
+        paragraphs: [
+          'On December 9, 2026, Death Valley National Park announced that crews had reopened the first 17 miles of Badwater Road, restoring access to Badwater Basin. The park’s December 17 report still listed the southern section to Shoshone as closed. Check the latest road map before planning a through trip and park only in designated lots.',
+        ],
+      },
       {
         heading: 'Check both sections of Badwater Road',
         paragraphs: [
@@ -65,6 +72,7 @@ export const placeDetails = {
       },
     ],
     references: [
+      { label: 'Caltrans road conditions for SR 190', href: 'https://roads.dot.ca.gov/?roadnumber=190' },
       { label: 'Badwater Basin directions and accessibility', href: 'https://www.nps.gov/thingstodo/visit-badwater-basin.htm' },
     ],
   },
