@@ -1895,6 +1895,25 @@ test('Blog API publication and withdrawal update article, feed, archive and site
   };
   try {
     await checkVisibility(false);
+    const [existing] = structuredClone(require('./fixtures/desk-covered.json'));
+    existing.story.source.date = existing.story.published = existing.story.through = notice.date;
+    const original = '/travel-news/' + existing.story.id;
+    publicEdition.published = [existing, publication];
+    const current = await fetch(base + original, { redirect: 'manual' });
+    assert.equal(current.status, 200);
+    assert.equal(current.headers.get('location'), null);
+    const originalUrl = new URL(original, newsHome).href;
+    const existingPage = new JSDOM(await current.text());
+    try {
+      const d = existingPage.window.document;
+      assert.equal(d.querySelector('link[rel="canonical"]').href, originalUrl);
+      assert.equal(d.querySelector('meta[property="og:url"]').content, originalUrl);
+    } finally { existingPage.window.close(); }
+    const tagged = await fetch(base + original + '?utm_source=chatgpt.com', { redirect: 'manual' });
+    assert.equal(tagged.status, 308);
+    assert.equal(tagged.headers.get('location'), original);
+    const xml = await (await fetch(base + '/sitemap.xml')).text();
+    assert.ok(xml.includes(originalUrl) && xml.includes(cleanUrl));
     publicEdition.published = [publication];
     for (const from of [oldPath, oldPath + '?utm_source=chatgpt.com', slug + '?utm_source=chatgpt.com&ref=chat_gpt',
       slug + '-chat_gpt', oldPath + '_ChatGPT', slug + '-via-chat-gpt.com', slug + '?next=https://example.org']) {
