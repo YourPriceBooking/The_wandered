@@ -953,9 +953,20 @@ for (const story of publishedNews) {
       assert.match(d.querySelector('body > footer').textContent, /No claim to original U.S. Government works/);
       assert.deepEqual(schema.citation.map(c => c.url).sort(),
         links.filter(link => link.closest('aside') && link.href.startsWith('https://')).map(link => link.href).sort());
+      const closure = article.querySelector('[role="note"][aria-label="Badwater Road closure"]');
       if (story.id === 'badwater-road-december-2026') {
+        assert.ok(closure);
+        assert.equal(article.querySelector('header').nextElementSibling, closure);
+        assert.equal(closure.querySelector('time').dateTime, '2027-01-01');
+        assert.match(closure.textContent, /January 1, 2027/);
+        assert.match(closure.textContent, /flooding closed Badwater Road again/);
+        assert.equal(closure.querySelector('a').href,
+          'https://www.nps.gov/deva/planyourvisit/conditions.htm#npmap_4280097e-4545-4e0e-bf36-5f5129b007e7');
+        assert.equal(schema.datePublished, '2026-12-26');
         assert.equal(schema.citation[1].dateModified, '2026-12-17');
         assert.ok(article.querySelector('aside time[datetime="2026-12-17"]'));
+      } else {
+        assert.equal(closure, null);
       }
       assert.equal(schema.url, canonical);
       assert.equal(schema.headline, story.title);
