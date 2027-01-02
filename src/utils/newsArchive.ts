@@ -36,11 +36,11 @@ export function heroImage({ photo }: TravelStory) {
 
 export function getReport(slug: string, now = new Date(), inventory = { stories: travelNews, details }) {
   const edition = newsArchive(inventory.stories, now);
-  const story = edition.find(entry => entry.id === slug);
+  const story = edition.find(entry => entry.id === slug || entry.slug === slug);
   if (!story) return;
   const score = (item: (typeof edition)[number]) => Number(!item.archived) * 4 +
     Number(item.category === story.category) * 2 + Number(item.country === story.country);
-  const related = edition.filter(item => item.id !== slug).sort((a, b) => score(b) - score(a)).slice(0, 3);
+  const related = edition.filter(item => item.id !== story.id).sort((a, b) => score(b) - score(a)).slice(0, 3);
   // Retire booking actions and their structured citations together.
   const actions = story.links.filter(link => !story.archived || story.category !== 'Travel Deals' || link.kind !== 'source');
   return { story, actions, related, ...inventory.details[story.id] };
@@ -55,14 +55,14 @@ export function archiveSchema(stories: TravelStory[], path = archivePath, name =
     mainEntity: {
       '@type': 'ItemList', numberOfItems: stories.length,
       itemListElement: stories.map((story, i) => ({
-        '@type': 'ListItem', position: i + 1, name: story.title, url: siteUrl + newsHref(story.id),
+        '@type': 'ListItem', position: i + 1, name: story.title, url: siteUrl + newsHref(story),
       })),
     },
   };
 }
 
 export function reportSchema({ story, actions, description, references = [] }: NonNullable<ReturnType<typeof getReport>>) {
-  const url = siteUrl + newsHref(story.id);
+  const url = siteUrl + newsHref(story);
   const source = story.source;
   return {
     '@context': 'https://schema.org', '@type': story.format === 'guide' ? 'Article' : 'NewsArticle', '@id': url + '#article',

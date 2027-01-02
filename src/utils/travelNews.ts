@@ -24,7 +24,11 @@ export type NewsLink = {
 
 export const newsPolicyPath = '/authors#travel-news-policy';
 export const archivePath = '/travel-news';
-export const newsHref = (id: string) => archivePath + '/' + id;
+// Handwritten reports already have stable editorial URLs. API stories receive a
+// separate public slug before the edition is filtered, sorted or paginated.
+type Address = Pick<TravelStory, 'id' | 'slug'>;
+export const newsSlug = (story: Address) => story.slug ?? story.id;
+export const newsHref = (story: Address) => archivePath + '/' + encodeURIComponent(newsSlug(story));
 
 type Photo = { src: string; alt: string; credit: string; href: string };
 type Cover = Photo & {
@@ -46,6 +50,7 @@ export type TravelStory = {
   autoPublished?: boolean;
   published: string;
   id: string;
+  slug?: string;
   category: typeof newsCategories[number];
   country: string;
   title: string;
@@ -144,9 +149,9 @@ export function newsSection(stories: TravelStory[], pageUrl: string, notices: Of
       publisher: { '@type': 'Organization', name: notice.publisher },
       [notice.updated ? 'dateModified' : 'datePublished']: notice.date,
     })) }),
-    hasPart: stories.map(({ id, title, summary, category, photo, source }) => ({
-      '@type': 'CreativeWork', '@id': pageUrl + '#news-' + id,
-      url: new URL(newsHref(id), pageUrl).href, name: title, text: summary, genre: category, inLanguage: 'en',
+    hasPart: stories.map(({ id, slug, title, summary, category, photo, source }) => ({
+      '@type': 'CreativeWork', '@id': pageUrl + '#news-' + newsSlug({ id, slug }),
+      url: new URL(newsHref({ id, slug }), pageUrl).href, name: title, text: summary, genre: category, inLanguage: 'en',
       ...(hasNewsPhoto(photo) && { image: newsCover(photo) ? photoSchema(photo, pageUrl) : new URL(photo.src, pageUrl).href }),
       citation: {
         '@type': 'CreativeWork', url: source.href, publisher: { '@type': 'Organization', name: source.name },

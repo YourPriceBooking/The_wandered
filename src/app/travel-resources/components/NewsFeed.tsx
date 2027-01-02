@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { coverChoices } from '@/utils/newsCovers';
-import { archivePath, newsCategories, newsHref, newsPolicyPath, newsTitle, storyLabel, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
+import { archivePath, newsCategories, newsHref, newsSlug, newsPolicyPath, newsTitle, storyLabel, type NewsFilter, type OfficialNotice, type TravelStory } from '@/utils/travelNews';
 import { newsLink, newsNavigation, trackNews } from '@/utils/trackNews';
 import { CardPhoto, Cover, PhotoCredit } from '../../travel-news/NewsPhoto';
 import shared from '../Travel-resources.module.scss';
@@ -25,7 +25,7 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
       {stories.map(story => {
         const { id, title, source } = story;
         return (
-          <article key={id} id={'news-' + id}>
+          <article key={id} id={'news-' + newsSlug(story)}>
             <Cover choices={coverChoices(story)}>
               <CardPhoto placement="card" />
               <div className={s.body}>
@@ -33,7 +33,7 @@ function NewsCards({ stories }: { stories: TravelStory[] }) {
                   <strong>{storyLabel(story)}</strong>
                   <span>{story.country}</span>
                 </div>
-                <h3><a href={newsHref(id)} {...newsNavigation('feed', story)}>{title}</a></h3>
+                <h3><a href={newsHref(story)} {...newsNavigation('feed', story)}>{title}</a></h3>
                 <p>{story.summary}</p>
                 <div className={s.links}>
                   {story.links.map(({ href, label, kind }) => (

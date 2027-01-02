@@ -1806,7 +1806,9 @@ test('Blog API publication and withdrawal update article, feed, archive and site
     version: 1, generatedAt: notice.checkedAt, sources: [{ id: 'pit' }], items: [notice],
   };
   const id = 'new-nonstop-service-' + require('node:crypto').createHash('sha256').update(notice.url).digest('hex').slice(0, 10);
-  const slug = '/travel-news/' + id;
+  const oldPath = '/travel-news/' + id;
+  const slug = '/travel-news/pittsburgh-travelers-get-a-weekend-flight-to-sample-bay';
+  const cleanUrl = new URL(slug, newsHome).href;
   const publication = {
     story: {
       title, summary, country, id, category: notice.category, published: notice.date, through: notice.date,
@@ -1826,7 +1828,7 @@ test('Blog API publication and withdrawal update article, feed, archive and site
     assert.equal(html.includes(sections[1].paragraphs[0]), visible);
     if (visible) {
       assert.ok(html.includes('"@type":"NewsArticle"'));
-      assert.ok(html.includes('rel="canonical" href="' + newsHome + '/' + id + '"'));
+      assert.ok(html.includes('rel="canonical" href="' + cleanUrl + '"'));
       assert.ok(html.includes(notice.url));
       assert.ok(html.includes('Drafted with AI · Published automatically'));
       // A missing cover stays text-only. A later verified photo or
@@ -1836,7 +1838,14 @@ test('Blog API publication and withdrawal update article, feed, archive and site
         const d = cover.window.document;
         const schema = [...d.querySelectorAll('script[type="application/ld+json"]')]
           .map(node => JSON.parse(node.textContent)).find(node => node['@type'] === 'NewsArticle');
-        assert.equal(schema.url, newsHome + '/' + id);
+        assert.equal(schema.url, cleanUrl);
+        assert.equal(schema['@id'], cleanUrl + '#article');
+        assert.equal(schema.mainEntityOfPage['@id'], cleanUrl);
+        assert.equal(d.querySelector('meta[property="og:url"]').content, cleanUrl);
+        const trail = [...d.querySelectorAll('script[type="application/ld+json"]')]
+          .map(node => JSON.parse(node.textContent)).find(node => node['@type'] === 'BreadcrumbList');
+        assert.equal(trail.itemListElement.at(-1).item, cleanUrl);
+        assert.equal(d.querySelector('a[href="' + slug + '"]'), null, 'related stories exclude this report');
         const photo = publication.story.photo;
         if (!photo) {
           assert.equal(d.querySelector('article figure, article figcaption'), null);
@@ -1879,6 +1888,7 @@ test('Blog API publication and withdrawal update article, feed, archive and site
       const body = await (await fetch(base + route)).text();
       assert.equal(newsRequests, count + 1, route);
       assert.equal(body.includes(slug), visible, route);
+      assert.equal(body.includes(oldPath), false, 'old path emitted on ' + route);
       if (route !== '/sitemap.xml') assert.equal(body.includes(title), visible, route);
       if (route === '/travel-resources') assert.equal(body.includes(notice.title), !visible);
     }
@@ -1886,6 +1896,12 @@ test('Blog API publication and withdrawal update article, feed, archive and site
   try {
     await checkVisibility(false);
     publicEdition.published = [publication];
+    for (const from of [oldPath, oldPath + '?utm_source=chatgpt.com', slug + '?utm_source=chatgpt.com&ref=chat_gpt',
+      slug + '-chat_gpt', oldPath + '_ChatGPT', slug + '-via-chat-gpt.com', slug + '?next=https://example.org']) {
+      const response = await fetch(base + from, { redirect: 'manual' });
+      assert.equal(response.status, 308, from);
+      assert.equal(response.headers.get('location'), slug, from);
+    }
     await checkVisibility(true);
     publication.story.photo = {
       provider: 'illustration', src: '/travel-news/photos/' + 'ac'.repeat(32) + '.webp',
@@ -1932,10 +1948,12 @@ test('Blog API publication and withdrawal update article, feed, archive and site
     newsStatus = 503;
     // A temporary API failure is not evidence that an article was withdrawn.
     assert.ok((await fetch(base + slug)).status >= 500);
+    assert.ok((await fetch(base + oldPath, { redirect: 'manual' })).status >= 500);
     assert.equal((await fetch(base + '/travel-news')).status, 200);
     assert.equal((await fetch(base + '/travel-news/' + publishedNews[0].id)).status, 200);
     newsStatus = 200;
     publicEdition.published = [];
+    assert.equal((await fetch(base + oldPath, { redirect: 'manual' })).status, 404);
     await checkVisibility(false);
   } finally {
     publicEdition.published = [];

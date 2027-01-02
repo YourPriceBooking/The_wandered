@@ -78,6 +78,7 @@ test('news analytics count native clicks once without search text, URLs or fligh
   const calls = [];
   const { newsLink, trackNews } = load('src/utils/trackNews.ts', {
     require(id) {
+      if (id === '@/utils/travelNews') return load('src/utils/travelNews.ts');
       assert.equal(id, '@next/third-parties/google');
       return { sendGAEvent: (type, name, fields) => calls.push([type, name, { ...fields }]) };
     },
@@ -152,7 +153,7 @@ test('the archive respects publication in New York and preserves expired stories
     assert.ok(old.related.every(entry => entry.id !== item.id));
     const schema = reportSchema(old);
     assert.equal(schema.datePublished, item.published);
-    assert.equal(schema.url, new URL(newsHref(item.id), page).href);
+    assert.equal(schema.url, new URL(newsHref(item), page).href);
     assert.equal(schema.citation[0].url, item.source.href);
     assert.equal(schema.citation[0][item.source.updated ? 'dateModified' : 'datePublished'], item.source.date);
   }

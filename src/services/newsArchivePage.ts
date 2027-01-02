@@ -7,8 +7,8 @@ import { newsArchive, newsCategories, storyLabel, type TravelStory } from '@/uti
 type Published = TravelStory & { archived: boolean; autoPublished?: boolean };
 
 function row(story: Published): NewsRow {
-  const { id, title, category, published, archived, autoPublished } = story;
-  return { id, title, category, published, archived, automatic: !!autoPublished, label: storyLabel(story) };
+  const { id, slug, title, category, published, archived, autoPublished } = story;
+  return { id, slug, title, category, published, archived, automatic: !!autoPublished, label: storyLabel(story) };
 }
 
 // Both the HTML and the incremental reader use the same public edition.
